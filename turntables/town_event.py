@@ -93,7 +93,7 @@ def install(a):
                 hit = None
             if v not in (1, 2, 3) or d is None or not 0 <= d < 500 or s is None or hit is None:
                 return {"ok": False, "error": "Событие не дошло. Попробуйте ещё раз."}, 400
-            where = " ".join((f.get("where") or "").split())[:60] if d else ""
+            where = " ".join((f.get("where") or "").split())[:75] if d else ""
             keep(mid, {"k": f["k"], "v": v, "d": d, "s": s % 100000, "where": where, "hit": hit, "tell": int(tell or bool(was and was["k"] == f["k"] and was.get("tell")))})
             if tell:
                 text = f"{KINDS[f['k']][2]}: {where or a.map_name(m)}"

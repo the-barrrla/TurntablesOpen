@@ -163,10 +163,10 @@
 <dialog class="modal vtt-dlg" id="vtt-rename" aria-labelledby="vtt-rename-t">
   <form method="dialog">
     <h2 id="vtt-rename-t">Поле</h2>
-    <label>Название <input name="title" maxlength="80" required></label>
+    <label>Название <input name="title" maxlength="100" required></label>
     <label class="check"><input type="checkbox" name="hide"> <span>Скрыть название от игроков</span></label>
-    <label data-vtt-alias hidden>Что они видят вместо него <input name="alias" maxlength="80" placeholder="Неизвестное место"></label>
-    <label>Папка <span class="muted small">например «Глава 2» или «Логово культа»</span><input name="folder" maxlength="60" list="vtt-folders"></label>
+    <label data-vtt-alias hidden>Что они видят вместо него <input name="alias" maxlength="100" placeholder="Неизвестное место"></label>
+    <label>Папка <span class="muted small">например «Глава 2» или «Логово культа»</span><input name="folder" maxlength="75" list="vtt-folders"></label>
     <datalist id="vtt-folders">{% for x in fields|map(attribute='folder')|unique if x %}<option value="{{ x }}">{% endfor %}</datalist>
     <div class="foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button type="button" class="btn" data-vtt-rename-go>Сохранить</button></div>
   </form>
@@ -194,7 +194,7 @@
 <dialog class="modal vtt-dlg" id="vtt-room" aria-labelledby="vtt-room-t">
   <form method="dialog">
     <h2 id="vtt-room-t">{{ icon('u-fog') }} Комната тумана</h2>
-    <label>Название <span class="muted small">видите только вы</span><input name="name" maxlength="60" required placeholder="Склеп, Коридор, Караульная…"></label>
+    <label>Название <span class="muted small">видите только вы</span><input name="name" maxlength="75" required placeholder="Склеп, Коридор, Караульная…"></label>
     <p class="muted small">Комнату потом открывают и закрывают одним касанием (инструмент «Туман» → «Комнаты»).</p>
     <div class="foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button type="button" class="btn" data-vtt-room-go>Сохранить</button></div>
   </form>

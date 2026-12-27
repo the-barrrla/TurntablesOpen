@@ -127,7 +127,7 @@ with A.app.test_request_context():
     ok(cid in ref_ids() and cid not in A.rules_of({})["classes_banned"] and lss_import.class_word(own["name"])["id"] == cid
        and any(i["id"] == cid and i["kind"] == "class" for i in BR.page()["rb_items"]), "снова в справочнике и в настройках кампании")
 page = gm.get(f"/ref/classes/{cid}").get_data(as_text=True)
-ok(f"/ref/forge/{cid}" in page and "Своё Мастера" in page, "справочник: «Изменить» у своего класса")
+ok(f"/ref/forge/{cid}" in page and "</svg> Своё</span>" in page, "справочник: «Изменить» у своего класса")
 ok("/ref/forge/new/subclass?like=rogue/thief" in gm.get("/ref/classes/rogue").get_data(as_text=True).replace("%2F", "/"), "справочник: «Свой на основе» у книжного подкласса")
 
 # ---------------------------------------------------------------- 5. свой подкласс: у книжного и у своего класса

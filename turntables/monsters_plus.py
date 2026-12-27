@@ -249,7 +249,7 @@ def install(a):
             if xp:
                 xps += [xp] * n
             elif xp is None:
-                unknown.append(str(e.get("enemy_name") or e.get("enemy_pick") or "Враг")[:60])
+                unknown.append(str(e.get("enemy_name") or e.get("enemy_pick") or "Враг")[:75])
         ids = {int(x) for x in request.args.get("pc", "").split(",") if x.isdigit()}
         levels = [int(ch["calc"].get("level") or 1) for ch in a.load_characters("c.campaign_id = ?", (cid,)) if ch["id"] in ids]
         npcs = {int(x) for x in request.args.get("npc", "").split(",") if x.isdigit()}
@@ -303,12 +303,13 @@ def install(a):
             each = total // len(chosen)
             snap = a.Snapshot()
             for ch in chosen:
-                snap.char(ch["id"])
+                snap.xp(ch["id"])           # «Отменить» вернёт опыт — он лежит в листе, а не в состоянии трекера
                 data = dict(ch["data"], xp=int(ch["data"].get("xp") or 0) + each)
                 db.execute("UPDATE characters SET data = ? WHERE id = ?", (json.dumps(data, ensure_ascii=False), ch["id"]))
             if award:
+                snap.row("xp_awards", award["id"])          # … и награду за бой: её снова можно раздать
                 db.execute("UPDATE xp_awards SET status = 'given' WHERE id = ?", (award["id"],))
-            why = " ".join((request.form.get("why") or "").split())[:80]
+            why = " ".join((request.form.get("why") or "").split())[:100]
             a.log_event(cid, f"✦ Опыт: +{VP.spaced(each)} каждому — " + ", ".join(ch["name"] for ch in chosen) + (f" ({why})" if why else ""),
                         kind="info", undo=snap.dump())
             for ch in chosen:

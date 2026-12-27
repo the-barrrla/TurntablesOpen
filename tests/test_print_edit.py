@@ -37,7 +37,7 @@ ok(h["personality"] == {"traits": "Шучу.", "ideals": "Свобода.", "bon
 ok(len(q("SELECT 1 FROM character_revisions WHERE character_id = ?", (bard,))) == rev + 1, "версия листа записана — можно вернуть")
 post("lang", languages="Язык чаек")
 ok(hero()["languages"] == "Язык чаек" and "Язык чаек" in sheet(), "свои языки")
-ok(post("story", traits="x" * 5000).get_json()["ok"] and len(hero()["personality"]["traits"]) == 2000, "длина ограничена")
+ok(post("story", traits="x" * 5000).get_json()["ok"] and len(hero()["personality"]["traits"]) == 2400, "длина ограничена")
 x("UPDATE characters SET approval = 'pending' WHERE id = ?", (bard,))
 post("lang", languages="Язык чаек и крабов")
 ok(q("SELECT approval FROM characters WHERE id = ?", (bard,))[0]["approval"] == "draft", "правка отправленного героя — отправить заново, как в редакторе")

@@ -39,7 +39,7 @@
     {{ scene_picker('intro', 'Заставка сбора', rs.intros, rs.intro, 'Что идёт на телевизоре, пока игроки входят по одному, и как в финале появляется знак. От заставки зависит рисунок на свитках.') }}
     {{ scene_picker('room', 'Комната ожидания', rs.rooms, rs.room, 'Что показывает телевизор после финала: места игроков с аккаунтом сразу заполнены, новички проходят обучение.') }}
     <label>Подсказки по порядку входа, каждая с новой строки <span class="muted small">(необязательно, для квестов)</span>
-      <textarea name="hints" rows="3" placeholder="Первому вошедшему — первая строка, второму — вторая…">{{ rs.hints or '' }}</textarea></label>
+      <textarea name="hints" rows="3" maxlength="5000" placeholder="Первому вошедшему — первая строка, второму — вторая…">{{ rs.hints or '' }}</textarea></label>
     <label class="check" title="Ноты звёзд, вход и финал на планшетах беззвучны, звук идёт только с телевизора"><input type="checkbox" name="quiet" value="1" {{ 'checked' if rs.quiet }}> Тихие планшеты — звук только с телевизора</label>
     <div class="prep-actions"><button class="btn">{{ 'Сохранить ритуал' if mine else 'Подготовить ритуал' }}</button>
       <a class="btn btn-ghost" data-ritual-preview data-base="{{ url_for('animation_lab', name='ritual.html') }}" href="{{ url_for('animation_lab', name='ritual.html') }}" target="_blank" rel="noopener">Посмотреть в лаборатории</a></div>

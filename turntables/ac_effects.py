@@ -77,7 +77,7 @@ def clean(raw):
             key=e['key']; spec=SPECS[key]
             value=max(-20,min(30,int(e.get('value') or 0))) if spec[1] is None else spec[1]
             rounds=max(0,min(99999,int(e.get('rounds') or 0)))
-            item=dict(key=key,value=value,rounds=rounds,label=str(e.get('label') or spec[0])[:120],
+            item=dict(key=key,value=value,rounds=rounds,label=str(e.get('label') or spec[0])[:150],
                       source=str(e.get('source') or '')[:40])
             if isinstance(e.get('until'),dict) and e['until'].get('when') in ('start','end'):
                 item['until']={k:e['until'][k] for k in ('who','when') if k in e['until']}

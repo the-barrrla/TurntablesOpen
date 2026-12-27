@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {# Своя таблица случайностей: название, кость, строки с диапазонами и действием; «Вставить списком» разбивает текст на строки.
    Поведение — static/rtables.js (добавить и убрать строку, номера по порядку, разбор списка). #}
-{% block title %}{{ t.name or 'Новая таблица' }} · таблица{% endblock %}
+{% block title %}{{ t.name or 'Своя таблица' }} · таблица{% endblock %}
 {% block live_cid %}{{ c.id }}{% endblock %}
 {% macro row_html(r) -%}
 <li class="rte-row">
@@ -10,10 +10,10 @@
     <span aria-hidden="true">–</span>
     <input name="hi" type="number" min="1" max="{{ t.die }}" value="{{ r.hi if r else '' }}" inputmode="numeric" aria-label="до">
   </div>
-  <textarea name="text" rows="1" maxlength="600" placeholder="Что выпало" aria-label="Текст строки" required>{{ r.text if r else '' }}</textarea>
+  <textarea name="text" rows="1" maxlength="750" placeholder="Что выпало" aria-label="Текст строки" required>{{ r.text if r else '' }}</textarea>
   <div class="rte-act">
     <select name="act" aria-label="Действие строки">{% for k, n in kinds.items() %}<option value="{{ k }}"{{ ' selected' if r and r.kind == k }}>{{ n }}</option>{% endfor %}</select>
-    <input name="param" maxlength="300" value="{{ r.param if r and r.kind not in ('cond', 'action') else '' }}" aria-label="Что именно" data-for="loot mark combat save check attack item"
+    <input name="param" maxlength="360" value="{{ r.param if r and r.kind not in ('cond', 'action') else '' }}" aria-label="Что именно" data-for="loot mark combat save check attack item"
            placeholder="">
     <span data-for="cond"><select name="pcond" aria-label="Какое состояние">{% for x in conds %}<option value="{{ x.id }}"{{ ' selected' if r and r.kind == 'cond' and r.param == x.id }}>{{ x.name }}</option>{% endfor %}</select></span>
     <span data-for="action"><select name="pact" aria-label="Тип действия">{% for k, n in act_types %}<option value="{{ k }}"{{ ' selected' if r and r.kind == 'action' and r.param == k }}>{{ n }}</option>{% endfor %}</select></span>
@@ -23,18 +23,18 @@
 {%- endmacro %}
 {% block content %}
 <p class="small"><a href="{{ url_for('rtables', cid=c.id) }}">← Все таблицы</a>{% if t.key %}&emsp;<a href="{{ url_for('rtable_view', cid=c.id, tkey=t.key) }}">к таблице</a>{% endif %}</p>
-<h1>{{ icon('u-dice') }} {{ t.name or 'Новая таблица' }}</h1>
+<h1>{{ icon('u-dice') }} {{ t.name or 'Своя таблица' }}</h1>
 <form method="post" class="rte" data-unsaved="button.rte-save" data-parse="{{ url_for('rtable_parse', cid=c.id) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <section class="card">
     <div class="row">
-      <label class="grow">Название <input name="name" maxlength="120" value="{{ t.name }}" placeholder="Слухи в таверне «Пьяный гусь»" required></label>
+      <label class="grow">Название <input name="name" maxlength="150" value="{{ t.name }}" placeholder="Слухи в таверне «Пьяный гусь»" required></label>
       <label>Кость <select name="die" class="rte-die">{% for d in dice %}<option value="{{ d }}"{{ ' selected' if d == t.die }}>к{{ d }}</option>{% endfor %}</select></label>
-      <label>Раздел <input name="cat" maxlength="40" value="{{ t.cat }}" list="rte-cats" placeholder="Свои"></label>
+      <label>Раздел <input name="cat" maxlength="50" value="{{ t.cat }}" list="rte-cats" placeholder="Свои"></label>
       <datalist id="rte-cats">{% for x in cats %}<option value="{{ x }}">{% endfor %}</datalist>
     </div>
     <label>Заметка для себя <span class="muted small">(когда бросать, что учесть)</span>
-      <textarea name="note" rows="2" maxlength="1000">{{ t.note }}</textarea></label>
+      <textarea name="note" rows="2" maxlength="1200">{{ t.note }}</textarea></label>
     <div class="rte-chase"><label class="check"><input type="checkbox" name="chase" value="1"{{ ' checked' if t.chase }}> Для погони</label>
       <p class="muted small">Таблица появится в выборе местности, когда вы начинаете погоню. Название увидят игроки. Число, которого нет ни в одной строке, — без осложнений. Спасбросок и проверку из действия строки сайт сам откроет у игрока.</p></div>
   </section>
@@ -51,7 +51,7 @@
     <details class="rte-paste">
       <summary>Вставить списком</summary>
       <p class="muted small">По строке на результат. Если есть номера («01–05: …», «7. …»), диапазоны возьмутся из текста. Без номеров строки сами разложатся по кости.</p>
-      <textarea rows="6" class="rte-paste-text" placeholder="1–2: Сломанное колесо телеги&#10;3–4: Бродячий торговец&#10;5: Ничего"></textarea>
+      <textarea rows="6" class="rte-paste-text" data-max-rows="200" placeholder="1–2: Сломанное колесо телеги&#10;3–4: Бродячий торговец&#10;5: Ничего"></textarea>
       <div class="row"><button type="button" class="btn btn-small" data-rte-paste="replace">Заменить строки</button>
         <button type="button" class="btn btn-small btn-ghost" data-rte-paste="append">Добавить в конец</button></div>
       <p class="small rte-paste-note" role="status"></p>

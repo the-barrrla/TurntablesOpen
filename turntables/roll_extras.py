@@ -180,7 +180,7 @@ def install(a):
         if not a.can_act_char(ch):
             abort(403)
         what = request.form.get("what", "")
-        label = " ".join((request.form.get("label") or "").split())[:80]
+        label = " ".join((request.form.get("label") or "").split())[:100]
         try:
             value = int(request.form.get("value", ""))
         except ValueError:

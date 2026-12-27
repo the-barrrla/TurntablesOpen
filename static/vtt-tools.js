@@ -406,8 +406,8 @@ window.VTTTools = function (api) {
       '<label>Сторона<div class="seg">' + Object.keys(meta.sides).map(function (k) { return '<button type="button" data-vi-side="' + k + '" aria-pressed="' + (t.side === k) + '">' + meta.sides[k] + '</button>'; }).join('') + '</div></label>' +
       (api.highBlock ? api.highBlock(t, true) : '') +
       '<label>Размер<select data-vi-size>' + Object.keys(meta.sizes).map(function (k) { return '<option value="' + k + '"' + ((t.real || t.size) === k ? ' selected' : '') + '>' + meta.sizes[k] + '</option>'; }).join('') + '</select></label>' +
-      (own ? '<div class="row"><label style="flex: 2 1 8rem">Имя<input type="text" data-vi-name maxlength="60" value="' + esc(t.letter || t.name) + '"></label><label style="flex: 1 1 4rem">Номер<input type="text" data-vi-label maxlength="4" value="' + esc(t.label || '') + '"></label></div>' : '') +
-      '<label>Заметка Мастера <span class="vtt-muted">игроки её не видят</span><textarea data-vi-note rows="2" maxlength="500">' + esc(t.note || '') + '</textarea></label>' +
+      (own ? '<div class="row"><label style="flex: 2 1 8rem">Имя<input type="text" data-vi-name maxlength="75" value="' + esc(t.letter || t.name) + '"></label><label style="flex: 1 1 4rem">Номер<input type="text" data-vi-label maxlength="4" value="' + esc(t.label || '') + '"></label></div>' : '') +
+      '<label>Заметка Мастера <span class="vtt-muted">игроки её не видят</span><textarea data-vi-note rows="2" maxlength="600">' + esc(t.note || '') + '</textarea></label>' +
       '<div class="row"><button type="button" class="btn btn-small" data-vi="save">Сохранить</button><button type="button" class="btn btn-small btn-danger" data-vi="del">' + ic('u-trash') + ' Убрать с поля</button></div></details>';
   }
   function moveBlock(t) {
@@ -496,7 +496,7 @@ window.VTTTools = function (api) {
     }
     if (palTab === 'grp') {            // группы врагов: сохранённый состав ставится одним касанием на любом поле кампании
       var nsel = api.selected().length;
-      h += '<div class="row"><input type="text" maxlength="60" class="grow" data-grp-title placeholder="Название: «Засада у моста»"><button type="button" class="btn btn-small" data-grp="save"' + (nsel ? '' : ' disabled') + ' data-tip="Существа из выделенных фишек; герои и НПС в группу не входят">Сохранить выделенные' + (nsel ? ' (' + nsel + ')' : '') + '</button></div>' +
+      h += '<div class="row"><input type="text" maxlength="75" class="grow" data-grp-title placeholder="Название: «Засада у моста»"><button type="button" class="btn btn-small" data-grp="save"' + (nsel ? '' : ' disabled') + ' data-tip="Существа из выделенных фишек; герои и НПС в группу не входят">Сохранить выделенные' + (nsel ? ' (' + nsel + ')' : '') + '</button></div>' +
         '<ul class="vtt-list">' + ((p.groups || []).map(function (x) { return '<li><span class="nm"><b>' + esc(x.title) + '</b><small>' + esc(x.text) + (x.hidden ? ' · спрятанными' : '') + '</small></span>' +
           '<button type="button" class="btn btn-small btn-ghost" data-grp="place" data-id="' + x.id + '"' + (x.n ? '' : ' disabled') + '>Поставить</button><button type="button" class="icon-btn" data-grp="del" data-id="' + x.id + '" aria-label="Удалить группу">×</button></li>'; }).join('') ||
         '<li class="vtt-muted">Групп пока нет. Выделите на поле фишки существ и нажмите «Сохранить выделенные». Потом эту группу можно поставить одним касанием на любом поле.</li>') + '</ul>';

@@ -111,7 +111,7 @@ def jload(raw, empty):
     return v if isinstance(v, type(empty)) else empty
 
 
-def words(raw, n=120):
+def words(raw, n=150):
     return " ".join(str(raw or "").split())[:n]
 
 
@@ -455,7 +455,7 @@ def install(a):
             delta = clamp(to) - f.to(chid)
         if not delta:
             raise Stop("Выберите, на сколько изменить.")
-        return change(f, max(-2 * LIMIT, min(2 * LIMIT, delta)), who, words(form.get("why"), 200), form.get("show") if form.get("show") in SHOWS else "all")
+        return change(f, max(-2 * LIMIT, min(2 * LIMIT, delta)), who, words(form.get("why"), 240), form.get("show") if form.get("show") in SHOWS else "all")
 
     def event_of(f, form):
         e = next((e for e in f.events if e["id"] == form.get("event", type=int)), None)
@@ -508,18 +508,18 @@ def install(a):
         return "Игроки видят настоящее имя"
 
     def act_set(f, form):
-        name = words(form.get("name"), 80)
+        name = words(form.get("name"), 100)
         if not name:
             raise Stop("Впишите название.")
-        mask, seat = words(form.get("mask_name"), 80), words(form.get("seat"), 120)
-        article = words(form.get("article"), 200)
+        mask, seat = words(form.get("mask_name"), 100), words(form.get("seat"), 150)
+        article = words(form.get("article"), 240)
         if article and a.get_article(article) is None:
             raise Stop(f"Статьи «{article}» в вики нет.")
         place = get_db().execute("SELECT p.id FROM map_places p JOIN campaign_maps m ON m.id = p.map_id WHERE m.campaign_id = ? AND p.title = ? ORDER BY p.hidden, p.id",
                                  (f.cid, seat)).fetchone() if seat else None
-        ranks = [w for w in (words(x, 60) for x in SPLIT.split(form.get("ranks") or "")) if w][:20]
+        ranks = [w for w in (words(x, 75) for x in SPLIT.split(form.get("ranks") or "")) if w][:20]
         get_db().execute("UPDATE factions SET name = ?, mask_name = ?, motto = ?, goal = ?, notes = ?, article = ?, seat = ?, seat_place = ?, ranks = ?, open = ? WHERE id = ?",
-                         (name, "" if mask.casefold() == name.casefold() else mask, words(form.get("motto"), 160), (form.get("goal") or "").strip()[:600], (form.get("notes") or "").strip()[:4000],
+                         (name, "" if mask.casefold() == name.casefold() else mask, words(form.get("motto"), 200), (form.get("goal") or "").strip()[:750], (form.get("notes") or "").strip()[:5000],
                           article, seat, place["id"] if place else None, json.dumps(ranks, ensure_ascii=False), json.dumps([k for k, _ in PARTS if form.get("open_" + k)]), f.id))
         if mask and not f.row["mask_name"] and f.known:       # отряд уже знает настоящее имя: ложное само его не подменит
             get_db().execute("INSERT INTO faction_events (faction_id, campaign_id, kind, show, created_at) VALUES (?, ?, 'unmask', 'none', ?)", (f.id, f.cid, a.now()))
@@ -534,7 +534,7 @@ def install(a):
         return ""
 
     def act_perks(f, form):
-        got = {str(t): (form.get(f"t{t}") or "").strip()[:300] for t in TIERS}
+        got = {str(t): (form.get(f"t{t}") or "").strip()[:360] for t in TIERS}
         get_db().execute("UPDATE factions SET perks = ? WHERE id = ?", (json.dumps({k: v for k, v in got.items() if v}, ensure_ascii=False), f.id))
         return "Сохранено"
 
@@ -566,7 +566,7 @@ def install(a):
         row = get_db().execute(f"SELECT * FROM {table} WHERE id = ? AND campaign_id = ?", (ref, f.cid)).fetchone() if table else None
         if row is None:
             raise Stop("Выберите, кого добавить.")
-        rank = words(form.get("rank"), 60)
+        rank = words(form.get("rank"), 75)
         get_db().execute("INSERT INTO faction_members (faction_id, kind, ref_id, rank, shown) VALUES (?, ?, ?, ?, ?)"
                          " ON CONFLICT(faction_id, kind, ref_id) DO UPDATE SET rank = excluded.rank, shown = excluded.shown", (f.id, kind, ref, rank, int(form.get("shown") == "1")))
         return f"{row['name']}: {f.name}{', ' + rank if rank else ''}"
@@ -578,7 +578,7 @@ def install(a):
         if form.get("del"):
             db.execute("DELETE FROM faction_members WHERE id = ?", (mid,))
         elif "rank" in form:
-            db.execute("UPDATE faction_members SET rank = ? WHERE id = ?", (words(form.get("rank"), 60), mid))
+            db.execute("UPDATE faction_members SET rank = ? WHERE id = ?", (words(form.get("rank"), 75), mid))
         elif form.get("flip") in ("shown", "cover"):
             db.execute(f"UPDATE faction_members SET {form.get('flip')} = 1 - {form.get('flip')} WHERE id = ?", (mid,))
         return ""
@@ -608,7 +608,7 @@ def install(a):
             "crest": act_crest, "member": act_member, "member_set": act_member_set, "hint": act_hint, "gone": act_gone}
 
     def new_faction(cid, name, preset=""):
-        name = words(name, 80)
+        name = words(name, 100)
         if not name:
             raise Stop("Впишите название.")
         if any(f.name.casefold() == name.casefold() for f in book(cid).values()):
@@ -655,7 +655,7 @@ def install(a):
             return "Связь убрана"
         db.execute("INSERT INTO faction_links (campaign_id, a, b, kind, note, shown) VALUES (?, ?, ?, ?, ?, ?)"
                    " ON CONFLICT(a, b) DO UPDATE SET kind = excluded.kind, note = excluded.note, shown = excluded.shown",
-                   (cid, x, y, form.get("kind"), words(form.get("note"), 160), int(form.get("shown") == "1")))
+                   (cid, x, y, form.get("kind"), words(form.get("note"), 200), int(form.get("shown") == "1")))
         return f"{LINKS[form.get('kind')]}: {book(cid)[x].name}, {book(cid)[y].name}"
 
     def done(fn, back):

@@ -123,7 +123,7 @@ def install(a):
             abort(403)
         if request.method == "GET":
             return {"ok": True, "fix": offers(cid, who), "watch": bool(seers(cid))}
-        v, err = spend(cid, who, request.form.get("what", ""), " ".join((request.form.get("label") or "").split())[:80])
+        v, err = spend(cid, who, request.form.get("what", ""), " ".join((request.form.get("label") or "").split())[:100])
         if err:
             return {"ok": False, "error": err, "fix": offers(cid, who)}, 409
         get_db().commit()

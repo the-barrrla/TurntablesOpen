@@ -146,7 +146,7 @@ def action(act, f, view, cal, m, win, grid):
             return "Поворот: 0, 90, 180 или 270 градусов."
         p["rot"] = rot
     elif act == "calib_save":
-        new = " ".join((f.get("name") or "").split())[:40]
+        new = " ".join((f.get("name") or "").split())[:50]
         if not new:
             return "Назовите калибровку, например «Гостиная, 55″»."
         if new not in cal["profiles"] and len(cal["profiles"]) >= MAX_PROFILES:

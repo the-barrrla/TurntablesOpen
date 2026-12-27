@@ -176,7 +176,7 @@ def install(a):
         form = form_from(row)
         if request.method == "POST":
             f = request.form
-            form = {"title": " ".join(f.get("title", "").split())[:120], "description": f.get("description", "").strip()[:5000],
+            form = {"title": " ".join(f.get("title", "").split())[:150], "description": f.get("description", "").strip()[:6000],
                     "visible": 1 if f.get("visible") else 0, "stage": f.get("stage") if f.get("stage") in STAGE_IDS else "night",
                     "spin": max(0, min(90, f.get("spin", type=int) or 0)), "link": f.get("link", "").strip()}
             kind, _, ref = form["link"].partition(":")

@@ -41,15 +41,15 @@
   <span class="li-ic tome-ic">{{ b.pic }}</span>
   <div class="inv-main"><div class="tome-inv-n">{{ name(b, 'tome-inv-b') }}</div>{% if b.pages or b.sub %}<div class="small muted">{{ b.pages or b.sub }}</div>{% endif %}</div>
   <div class="inv-actions">{{ main_act(b) }}
-    {% if is_admin and (b.kind == 'book' or b.book) %}<button type="button" class="icon-btn" data-tome="edit" data-cid="{{ b.cid }}" data-id="{{ b.book or b.id }}"{% if b.kind == 'sheet' %} data-page="{{ b.id }}"{% endif %} aria-label="Править: {{ b.name }}" title="Править">{{ icon('u-edit') }}</button>{% endif %}
+    {% if is_admin and (b.kind == 'book' or b.book) %}<button type="button" class="icon-btn" data-tome="edit" data-cid="{{ b.cid }}" data-id="{{ b.book or b.id }}"{% if b.kind == 'sheet' %} data-page="{{ b.id }}"{% endif %} aria-label="Изменить: {{ b.name }}" title="Изменить">{{ icon('u-edit') }}</button>{% endif %}
     {% if editable %}<details class="menu tome-more"><summary class="icon-btn" aria-label="Ещё: {{ b.name }}" title="Ещё">⋯</summary><div class="dropdown">{{ move_menu(b, chid) }}</div></details>{% endif %}
   </div>
 </li>
 {% endmacro %}
 
-{# общая добыча: слева от «Забрать» или «Отдать» — читать, у Мастера — править #}
+{# общая добыча: слева от «Забрать» или «Отдать» — читать, у Мастера — изменить #}
 {% macro loot_act(b) -%}
-{% if is_admin %}<button type="button" class="btn btn-small btn-ghost" data-tome="edit" data-cid="{{ b.cid }}" data-id="{{ b.book or b.id }}"{% if b.kind == 'sheet' %} data-page="{{ b.id }}"{% endif %}>{{ icon('u-edit') }} Править</button>
+{% if is_admin %}<button type="button" class="btn btn-small btn-ghost" data-tome="edit" data-cid="{{ b.cid }}" data-id="{{ b.book or b.id }}"{% if b.kind == 'sheet' %} data-page="{{ b.id }}"{% endif %}>{{ icon('u-edit') }} Изменить</button>
 {%- elif b.read %}{{ read(b) }}{% endif %}
 {%- endmacro %}
 

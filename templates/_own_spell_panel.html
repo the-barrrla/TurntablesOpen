@@ -1,15 +1,15 @@
 {# Страница заклинания (turntables/own_spells.py): у своего — что сайт сделает сам (особые правила, всем); Мастеру —
-   правка, готово/черновик/архив, «Выдать герою», удаление; у справочного — «Сделать своё на основе» (игроку —
-   «Предложить своё на его основе»). Нужен sp. #}
+   правка, готово/черновик/архив, «Выдать герою», удаление; у справочного — «На основе» (игроку —
+   «Предложить на основе»). Нужен sp. #}
 {% if sp.own and (sp.rules or sp.part2) %}<p class="own-rules-line small"><b>Сайт сделает сам:</b> {{ own_spell_rules_text(sp) }}</p>{% endif %}
 {% if is_admin %}
 <div class="own-panel">
 {% if sp.own %}
-  <p class="own-state">★ Своё заклинание · <b>{{ own_spell_status[sp.status] }}</b>
+  <p class="own-state"><b>{{ own_spell_status[sp.status]|capitalize }}</b>
     {% if sp.status == 'draft' %}<span class="muted small">— видите только вы</span>{% elif sp.status == 'archived' %}<span class="muted small">— у кого есть, остаётся; новым не предлагается</span>{% endif %}</p>
   <div class="row own-btns">
     <a class="btn btn-small" href="{{ url_for('own_spell_edit', oid=sp.own_id) }}">{{ icon('u-edit') }} Изменить</a>
-    <a class="btn btn-small btn-ghost" href="{{ url_for('own_spell_edit', **{'from': sp.id}) }}">{{ icon('u-copy') }} Копия</a>
+    <a class="btn btn-small btn-ghost" href="{{ url_for('own_spell_edit', **{'from': sp.id}) }}">{{ icon('u-copy') }} На основе</a>
     {% for to, label in ([('ready', 'Готово — показать игрокам'), ('archived', 'В архив')] if sp.status == 'draft' else
                          [('archived', 'В архив')] if sp.status == 'ready' else [('ready', 'Вернуть из архива')]) %}
     <form method="post" action="{{ url_for('own_spell_status', oid=sp.own_id) }}" class="inline">
@@ -38,9 +38,9 @@
   </details>
   {% endif %}{% endif %}
 {% else %}
-  <p><a class="btn btn-small btn-ghost" href="{{ url_for('own_spell_edit', **{'from': sp.id}) }}">{{ icon('u-magic') }} Сделать своё на основе</a></p>
+  <p><a class="btn btn-small btn-ghost" href="{{ url_for('own_spell_edit', **{'from': sp.id}) }}">{{ icon('u-copy') }} На основе</a></p>
 {% endif %}
 </div>
 {% elif current_user and not sp.own %}
-<p class="own-offer-link"><a class="btn btn-small btn-ghost" href="{{ url_for('own_spell_offer', **{'from': sp.id}) }}">{{ icon('u-magic') }} Предложить своё на его основе</a></p>
+<p class="own-offer-link"><a class="btn btn-small btn-ghost" href="{{ url_for('own_spell_offer', **{'from': sp.id}) }}">{{ icon('u-copy') }} Предложить на основе</a></p>
 {% endif %}

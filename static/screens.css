@@ -2874,6 +2874,10 @@ body.tutorial-running { padding-bottom: var(--tutorial-space, 360px); }
 .member-tile > .mini-avatar:is(.pm-100, .pm-101, .pm-102, .pm-103, .pm-104, .pm-105, .pm-106, .pm-107), .charcard > .charcard-avatar:is(.pm-100, .pm-101, .pm-102, .pm-103, .pm-104, .pm-105, .pm-106, .pm-107) { margin-left: 0; }
 .hero-head:has(> .hero-pic > :is(.pm-100, .pm-101, .pm-102, .pm-103, .pm-104, .pm-105, .pm-106, .pm-107)) > .hero-info { margin-left: 0; padding-left: .4rem; }
 /* frames:end */
+/* НПС в рамке (npc_framed в _macros.html): рамка с ободом там, где обычно круг, плитка или квадрат; размер — от места */
+.npc-framed.npc-framed.npc-framed { display: block; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.npc-framed > img.npf { display: block; }
+.npc-framed > .npf { box-sizing: border-box; width: 100%; height: 100%; border: 0; border-radius: 0; object-fit: cover; -webkit-mask: var(--pmask) center / 100% 100% no-repeat; mask: var(--pmask) center / 100% 100% no-repeat; }
 
 /* длинные имена на карточках: шрифт уменьшается, чтобы имя помещалось без обрезки */
 .charcard-name.nm-long { font-size: var(--fs-lg); }
@@ -3619,6 +3623,7 @@ img.lp-ava { background: transparent; }
 .wk-top p { margin: 0; }
 .wk-acts { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: .4em; min-width: 0; }
 .wk-acts > .btn { white-space: nowrap; }          /* на телефоне кнопки переносятся рядом, а не ломают подпись */
+@media (max-width: 600px) { .wk-acts:has(> .btn) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } .wk-acts > .btn { padding-inline: var(--sp-2); font-size: var(--fs-sm); } }
 .wk-more { position: relative; }
 .wk-more > summary.btn { display: inline-flex; align-items: center; gap: .45em; }
 .wk-more .camp-chev { width: .42em; height: .42em; margin-top: -.2em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .25s cubic-bezier(.3, 1.35, .5, 1); }

@@ -5,7 +5,7 @@
 <p class="crumbs muted small"><a href="{{ url_for('wiki_home') }}">Вики</a> / <a href="{{ cfg.urls.view }}" data-xse-view>{{ art.title }}</a></p>
 <form class="xse-head" data-xse-form>
   <label class="grow">Название таблицы <input name="title" required maxlength="120" value="{{ art.title }}"></label>
-  <label>Раздел <input name="category" list="xse-cats" value="{{ art.category }}" placeholder="напр. Предметы"></label>
+  <label>Раздел <input name="category" maxlength="120" list="xse-cats" value="{{ art.category }}" placeholder="напр. Предметы"></label>
   <datalist id="xse-cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
   <label class="switch sw-line"><input type="checkbox" name="is_secret" value="1" {{ 'checked' if art.is_secret }}><span class="slider"></span> Скрыта от игроков</label>
   <div class="xse-acts">
@@ -43,7 +43,7 @@
   </div>
   <div class="xse-formula">
     <span class="xse-addr" data-xse-addr aria-live="polite">A1</span>
-    <textarea rows="1" data-xse-bar aria-label="Содержимое выбранной ячейки" spellcheck="false" placeholder="Текст, число или =формула"></textarea>
+    <textarea rows="1" data-xse-bar maxlength="10000" aria-label="Содержимое выбранной ячейки" spellcheck="false" placeholder="Текст, число или =формула"></textarea>
   </div>
   <div class="xse-grid" data-xse-grid tabindex="0" role="grid" aria-label="Ячейки листа"></div>
 </div>

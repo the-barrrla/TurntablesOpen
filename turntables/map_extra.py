@@ -74,7 +74,7 @@ def install(a):
         name, kind = a.save_handout_file(up) if up and up.filename else (None, "Картинка не дошла.")
         if name is None or kind != "image":
             return {"ok": False, "error": kind if name is None else "Нужна картинка."}, 400
-        title = " ".join((f.get("title") or "").split())[:120] or "Обрывок карты"
+        title = " ".join((f.get("title") or "").split())[:150] or "Обрывок карты"
         hid = db.execute("INSERT INTO handouts (campaign_id, session_number, title, kind, file, body, replay, created_at) VALUES (?, ?, ?, 'image', ?, '', ?, ?)",
                          (m["campaign_id"], a.handout_session_default(m["campaign_id"]), title, name,
                           json.dumps(a.handout_replay({"allow": "1", "limit_mode": "none", "time_mode": "unlimited"})), a.now())).lastrowid

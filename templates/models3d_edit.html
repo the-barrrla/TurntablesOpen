@@ -4,16 +4,16 @@
 {% block head_extra %}{{ mv_assets() }}{% endblock %}
 {% block content %}
 <p class="muted small"><a href="{{ url_for('models3d_view', mid=m.id) if m else url_for('models3d_gallery') }}">← {{ m.title if m else '3D-галерея' }}</a></p>
-<h1>{{ 'Изменить модель' if m else 'Новая 3D-модель' }}</h1>
+<h1>{{ 'Изменить модель' if m else 'Новая модель' }}</h1>
 <form method="post" enctype="multipart/form-data" class="card stack m3-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Файл модели (.glb){% if m %} <span class="muted small">сейчас {{ m.size_h }}, новый файл заменит старый</span>{% endif %}
     <input type="file" name="file" accept=".glb,model/gltf-binary" {{ '' if m else 'required' }}>
   </label>
   <p class="muted small">Blender: <b>Файл → Экспорт → glTF 2.0</b>, формат <b>glTF Binary (.glb)</b>, до {{ max_mb }} МБ. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Перед экспортом примените масштаб (Ctrl+A → Scale). В центр сцены модель встанет сама, анимации из Blender сохранятся.</span></span></p>
-  <label>Название <input name="title" value="{{ form.title }}" maxlength="120" placeholder="Например: Посох Архимага"></label>
+  <label>Название <input name="title" value="{{ form.title }}" maxlength="150" placeholder="Например: Посох Архимага"></label>
   <label>Описание <span class="muted small">разметка как в статьях: **жирный**, [[ссылки]], %%тайное для Мастера%%</span>
-    <textarea name="description" rows="5">{{ form.description }}</textarea></label>
+    <textarea name="description" rows="5" maxlength="6000">{{ form.description }}</textarea></label>
   <label>Привязать к
     <select name="link">
       <option value="">— ни к чему, только в галерее —</option>

@@ -376,7 +376,7 @@ def install(a):
         err = (R.fits(base) if base else "Выберите существо из бестиария.")
         s = None if err else from_form(f, row, base, ref, cid)
         err = err or R.problems(s)
-        name = " ".join((f.get("name") or "").split())[:80]
+        name = " ".join((f.get("name") or "").split())[:100]
         if not err and row is None and not name:
             err = "Впишите имя."
         if err:
@@ -732,7 +732,7 @@ def install(a):
                 item["ini_adv"] = "Боеготовность"
         if own:
             n = row_of(pal["id"])
-            item.update(name=n["name"], portrait=n["portrait"])
+            item.update(name=n["name"], portrait=n["portrait"], mask=n["portrait_mask"])
         if pal["lead"]:
             item["owner_uid"] = pal["lead"]
         hero = jload(row["extra"]).get("after")
@@ -773,7 +773,7 @@ def install(a):
         st, row = a.load_npc_state(nid), row_of(nid)
         a.monster_options(out, pal["sb"], pal["magic"], st)
         tv = a.tracker_view(npc=row, st=st)
-        out.update(pal=pal, statblock=url_for("pal_block", nid=nid), res_all=tv["resources"], resources=[r for r in tv["resources"] if r["cur"] > 0],
+        out.update(pal=pal, statblock=url_for("pal_block", nid=nid), res_all=tv["resources"], resources=[r for r in tv["resources"] + tv["presets_new"] if r["cur"] > 0],
                    abilities=[{"name": x["n"], "desc": x["l"], "group": "Умения напарника", "econ": x["econ"], "econ_name": a.classes_data.ACT_NAMES.get(x["econ"], ""), "conc": False, "src": x["l"]}
                               for x in pal["features"] if x["econ"] and x["k"] not in ("help", "cunning")], conc_choices=[])          # эти два — на вкладке «Общее»
         if pal.get("mod") is not None and out.get("spell_attack"):

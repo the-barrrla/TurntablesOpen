@@ -21,7 +21,7 @@
       <select name="kind" aria-label="Что загружаете">
         {% for k, n in kinds.items() %}<option value="{{ k }}"{{ ' selected' if k == kind_now }}>{{ n }}</option>{% endfor %}
       </select>
-      <input name="tags" list="ml-tags" placeholder="метки через запятую: бой, эпичное" class="ml-search" aria-label="Метки для загружаемых треков">
+      <input name="tags" list="ml-tags" data-max-items="20" data-max-item="36" placeholder="метки через запятую: бой, эпичное" class="ml-search" aria-label="Метки для загружаемых треков">
     </div>
     <div class="ml-drop-row">
       <input type="file" name="file" multiple accept="{{ accept }}" aria-label="Файлы для медиатеки" required>
@@ -61,10 +61,10 @@
       </summary>
       <form method="post" action="{{ url_for('music_track_edit', tid=t.id) }}" class="ml-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('music_page', kind=t.kind) }}#tr-{{ t.id }}">
-        <label>Название <input name="name" value="{{ t.name }}" maxlength="120" required></label>
-        <label>Исполнитель <input name="artist" value="{{ t.artist }}" maxlength="120"></label>
+        <label>Название <input name="name" value="{{ t.name }}" maxlength="150" required></label>
+        <label>Исполнитель <input name="artist" value="{{ t.artist }}" maxlength="150"></label>
         <label>Вид <select name="kind">{% for k, n in kinds.items() %}<option value="{{ k }}"{{ ' selected' if k == t.kind }}>{{ n }}</option>{% endfor %}</select></label>
-        <label class="wide">Метки (по ним трек попадает в плейлисты) <input name="tags" list="ml-tags" value="{{ t.tags|join(', ') }}" placeholder="таверна, спокойное"></label>
+        <label class="wide">Метки (по ним трек попадает в плейлисты) <input name="tags" list="ml-tags" data-max-items="20" data-max-item="36" value="{{ t.tags|join(', ') }}" placeholder="таверна, спокойное"></label>
         <label><span>Громкость трека: <output>{{ t.gain }}</output>%</span>
           <input type="range" name="gain" min="0" max="{{ [200, t.gain]|max }}" step="5" value="{{ t.gain }}" oninput="this.parentNode.querySelector('output').value = this.value"></label>
         {% if t.vers > 1 %}<label>Версия (у каждой своя громкость) <select name="take">{% for i in range(t.vers) %}<option value="{{ i }}"{{ ' selected' if i == t.take }}>{{ i + 1 }}</option>{% endfor %}</select></label>{% endif %}

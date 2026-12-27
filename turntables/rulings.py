@@ -80,6 +80,7 @@ STATUS_NAMES = {"pending": "ждёт Мастера", "accepted": "принят�
                 "rejected": "отклонено", "withdrawn": "отозвано игроком"}
 ROLLBACK_KINDS = ("sheet", "prepare")          # где «Отклонить и откатить» возвращает изменённое
 HELD_KINDS = ROLLBACK_KINDS + ("edit", "portrait")     # отложенная правка у героя одна: новая заменяет прежнюю
+REPLACED = "заменено новой правкой"            # так помечена прежняя просьба: игрок её не отзывал, её содержание перешло в новую
 ALLOW_KINDS = ("sheet", "levelup", "prepare", "ask", "edit")   # где «Принять» становится хоумрулом
 
 # «Долги выбора» — недобранное, а не нарушение: им место в «Нужно выбрать», а не в вопросах Мастеру
@@ -255,8 +256,8 @@ def submit(ch, items, kind, place, mode, before=None, after=None, name_before=No
     me = _A.current_user()
     cid = ch.get("campaign_id")
     if mode == "b" and kind in HELD_KINDS:
-        db.execute("UPDATE rulings SET status = 'withdrawn', decided_at = ?, comment = 'заменено новой правкой'"
-                   " WHERE character_id = ? AND status = 'pending' AND mode = 'b' AND kind = ?", (_A.now(), ch["id"], kind))
+        db.execute("UPDATE rulings SET status = 'withdrawn', decided_at = ?, comment = ?"
+                   " WHERE character_id = ? AND status = 'pending' AND mode = 'b' AND kind = ?", (_A.now(), REPLACED, ch["id"], kind))
     rid = db.execute(
         "INSERT INTO rulings (campaign_id, character_id, user_id, kind, mode, place, items, before, after, name_before, name_after,"
         " created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -450,7 +451,7 @@ def _move(cid, frm, to, name_from=None, name_to=None, note=""):
     blob = json.dumps(_A.clean_character_data(cur), ensure_ascii=False)
     db.execute("UPDATE characters SET name = ?, data = ?, updated_at = ?, updated_by = ? WHERE id = ?",
                (name, blob, _A.now(), _A.current_user()["id"], cid))
-    _A.add_character_revision(db, cid, name, row["campaign_id"], row["owner_id"], blob, note=note[:200])
+    _A.add_character_revision(db, cid, name, row["campaign_id"], row["owner_id"], blob, note=note[:240])
     return done, skipped
 
 
@@ -465,6 +466,8 @@ def view(r, chars=None, users=None):
              can_rollback=r["kind"] in ROLLBACK_KINDS and r["mode"] == "a" and before is not None,
              held=r["mode"] == "b" or r["kind"] == "pal", allows=r["kind"] in ALLOW_KINDS and bool(items), lock=r["kind"] in hero_lock.KINDS)
     d["head"] = d["texts"]
+    if r["status"] == "withdrawn" and r["comment"] == REPLACED:
+        d.update(status_name=REPLACED, comment="")
     if d["lock"]:
         return hero_lock.describe(r, d)
     if r["kind"] == "action" and r["status"] == "returned":
@@ -697,7 +700,7 @@ def install(a):
             flash("По этому вопросу уже решено.", "info")
         else:
             action = request.form.get("action")
-            comment = " ".join((request.form.get("comment") or "").split())[:400]
+            comment = " ".join((request.form.get("comment") or "").split())[:500]
             once = action == "accept_once"
             action = "accept" if once else action
             flash(decide(r, action if action in ("accept", "return", "reject") else "return", comment, once), "ok")

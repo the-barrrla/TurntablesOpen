@@ -100,7 +100,7 @@ def norm_tags(s):
     """«Бой, эпичное ,бой» → «бой, эпичное»: строчные, без повторов."""
     out = []
     for t in (s or "").replace(";", ",").split(","):
-        t = " ".join(t.split()).casefold()[:30]
+        t = " ".join(t.split()).casefold()[:36]
         if t and t not in out:
             out.append(t)
     return ", ".join(out[:20])
@@ -185,7 +185,7 @@ def install(a):
             elif db.execute("INSERT OR IGNORE INTO music_pack_seen (key) VALUES (?)", (s["key"],)).rowcount:
                 db.execute("INSERT INTO music_tracks (kind, name, file, gain, duration, tags, pack, takes, created_at)"
                            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                           (s["kind"], str(s.get("name") or s["key"])[:120], *take_cols(takes[0]), norm_tags(s.get("tags", "")),
+                           (s["kind"], str(s.get("name") or s["key"])[:150], *take_cols(takes[0]), norm_tags(s.get("tags", "")),
                             s["key"], tj, now()))
                 changed = True
         if changed:
@@ -549,7 +549,7 @@ def install(a):
                 continue
             name = f"{uuid.uuid4().hex}.{ext}"
             up.save(os.path.join(FILE_DIR, name))
-            title = " ".join(os.path.splitext(os.path.basename(up.filename))[0].replace("_", " ").split())[:120] or "Трек"
+            title = " ".join(os.path.splitext(os.path.basename(up.filename))[0].replace("_", " ").split())[:150] or "Трек"
             added.append(get_db().execute(
                 "INSERT INTO music_tracks (kind, name, file, size, tags, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                 (kind, title, name, size, tags, now())).lastrowid)
@@ -583,7 +583,7 @@ def install(a):
             meta = jload(r["meta"], {})
             dur = meta.get("duration") if isinstance(meta.get("duration"), (int, float)) else None
             get_db().execute("INSERT INTO music_tracks (kind, name, artist, file, size, duration, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                             (kind, (meta.get("title") or r["name"])[:120], (meta.get("artist") or "")[:120], name, r["size"], dur, now()))
+                             (kind, (meta.get("title") or r["name"])[:150], (meta.get("artist") or "")[:150], name, r["size"], dur, now()))
             n += 1
         return done(f"Добавлено из файлов сессий: {n}." if n else None)
 
@@ -598,7 +598,7 @@ def install(a):
     def music_track_edit(tid):
         load()
         r, f = get_track(tid), request.form
-        name = " ".join(f.get("name", r["name"]).split())[:120] or r["name"]
+        name = " ".join(f.get("name", r["name"]).split())[:150] or r["name"]
         kind = f.get("kind", r["kind"])
         file, gain, dur, take = r["file"], int(C.clamp(f.get("gain", r["gain"]), 0, GAIN_MAX, r["gain"])), r["duration"], r["take"]
         takes, i = jload(r["takes"], []), f.get("take", type=int)
@@ -606,7 +606,7 @@ def install(a):
             (file, gain, dur), take = take_cols(takes[i]), i          # другая версия встроенного звука — со своей громкостью
         get_db().execute("UPDATE music_tracks SET name = ?, artist = ?, kind = ?, tags = ?, gain = ?, tin = ?, tout = ?,"
                          " file = ?, duration = ?, take = ? WHERE id = ?",
-                         (name, " ".join(f.get("artist", r["artist"]).split())[:120], kind if kind in KINDS else r["kind"],
+                         (name, " ".join(f.get("artist", r["artist"]).split())[:150], kind if kind in KINDS else r["kind"],
                           norm_tags(f.get("tags", r["tags"])), gain,
                           round(C.clamp(f.get("tin", r["tin"]), 0, 36000, 0), 2), round(C.clamp(f.get("tout", r["tout"]), 0, 36000, 0), 2),
                           file, dur, take, tid))
@@ -701,7 +701,7 @@ def install(a):
         old = playlist(pid) if pid else None
         if pid and old is None:
             abort(404)
-        name = " ".join(f.get("name", old["name"] if old else "").split())[:60]
+        name = " ".join(f.get("name", old["name"] if old else "").split())[:75]
         if not name:
             if request.headers.get("X-Requested-With") == "fetch":
                 return {"ok": False, "error": "Назовите плейлист."}, 400

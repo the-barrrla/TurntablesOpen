@@ -35,6 +35,9 @@ MAX_EXPR = 2000                            # знаков в одном выра
 MAX_VIEWS = 30
 MAX_SHOWN = 1000                           # строк в одном виде (limit — меньше)
 MAX_STEPS = 2_000_000                      # шагов расчёта на одну базу на странице
+# …и на все базы страницы вместе: вставок и блоков ```base в текстах может быть много. В статье вики и на странице самой
+# базы — столько же, сколько одной базе; в остальных текстах (журнал, предыстория — их пишут и игроки) — вдесятеро меньше.
+PAGE_STEPS = {"article": MAX_STEPS, "text": 200_000}
 MAX_TEXT = 100_000                         # длина строки, которую можно собрать в формуле
 A = None                                   # модуль app: задаётся в install()
 
@@ -66,6 +69,9 @@ class BaseError(Exception):
 
 class Budget(Exception):
     """База считается слишком долго."""
+
+
+PAGE_BUSY = "Базы на этой странице считаются слишком долго: эта не показана."
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -495,6 +501,13 @@ def tick(ctx):
     ctx.base.steps -= 1
     if ctx.base.steps < 0:
         raise Budget()
+
+
+def page_steps(spent=0):
+    """Сколько шагов расчёта осталось всем базам страницы вместе; spent — сколько потратила очередная."""
+    left = g.setdefault("_bases_steps", dict(PAGE_STEPS))
+    left[A.embed_kind()] -= spent
+    return left[A.embed_kind()]
 
 
 def ev(node, ctx):
@@ -969,7 +982,7 @@ class Run:
         self.formulas = cfg["formulas"]
         self.by_key = {A.key_of(i.title): i for i in items}
         self.this = self.by_key.get(A.key_of(this_title)) if this_title else None
-        self.steps = MAX_STEPS
+        self.steps = self.room = max(0, min(MAX_STEPS, page_steps()))      # что осталось странице после баз, показанных выше
         self._base_ok = {}
 
     def rows(self):
@@ -1177,6 +1190,8 @@ class Run:
             more = (f'<p class="muted small">Показано {len(rows)} из {total}.</p>' if total > len(rows) else "")
             return note + html + more, total
         except Budget:
+            if self.room < MAX_STEPS:                  # самой базе шагов хватило бы: их потратили базы выше на этой странице
+                return f'<p class="flash flash-error">{PAGE_BUSY}</p>', 0
             return '<p class="flash flash-error">База считается слишком долго: упростите фильтры или формулы.</p>', 0
         except RecursionError:
             return '<p class="flash flash-error">Слишком глубокие формулы.</p>', 0
@@ -1221,8 +1236,11 @@ def views_html(content, admin, this_title=None, only=None, inline=False, active=
     if only is not None:
         pick = [v for v in views if v["name"].casefold() == only.casefold()]
         views = pick or views[:1]
+    if page_steps() <= 0:
+        return Markup(f'<p class="flash flash-error bs-error">{A.icon("u-warning")} {PAGE_BUSY}</p>')
     run = Run(cfg, items_for(admin), this_title, admin, known)
     parts = [run.view_html(v) for v in views]
+    page_steps(run.room - max(run.steps, 0))
     if len(views) == 1:
         html, n = parts[0]
         return Markup(f'<div class="bs-view" data-count="{n}">{html}</div>')
@@ -1252,6 +1270,12 @@ def base_title(name, known):
     name = " ".join(name.split())
     alt = name[:120 - len(SUFFIX)] + SUFFIX
     return alt if A.key_of(alt) in known else name
+
+
+def embed_target(target, known, admin):
+    """База, которую раскрыла бы вставка ![[Имя.base]], или None: такой базы нет либо она скрыта от зрителя."""
+    row = known.get(A.key_of(base_title(target[:-5], known)))
+    return row if row and row["kind"] == KIND and (admin or not row["is_secret"]) else None
 
 
 def embed_html(target, view, known, admin):
@@ -1480,7 +1504,7 @@ def install(a):
                            (form["title"], a.key_of(form["title"]), form["category"], form["content"], form["is_secret"],
                             uid, a.now(), art["id"]))
                 a.add_revision(db, art["id"], form["title"], form["category"], form["content"], form["is_secret"],
-                               " ".join(request.form.get("comment", "").split())[:200] or "Правка базы")
+                               " ".join(request.form.get("comment", "").split())[:240] or "Правка базы")
                 a.save_links(db, art["id"], form["content"])
                 if a.key_of(art["title"]) != a.key_of(form["title"]):
                     a.rename_links(db, art["title"], form["title"])

@@ -17,6 +17,10 @@
   </a></li>
   {% endfor %}
   {% if is_admin %}
+  <li><a class="ref-tile" href="{{ url_for('ref_own') }}">
+    <span class="ref-tile-ic" aria-hidden="true">{{ icon('u-brush') }}</span>
+    <span class="ref-tile-txt"><b>Всё своё</b><small>Что вы добавили к книжному</small></span>
+  </a></li>
   <li><a class="ref-tile" href="{{ url_for('bestiary_list') }}">
     <span class="ref-tile-ic" aria-hidden="true">{{ icon('u-skull') }}</span>
     <span class="ref-tile-txt"><b>Бестиарий</b><small>Существа и ваши враги</small></span>

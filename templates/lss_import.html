@@ -96,7 +96,7 @@
       </div>
       <div class="lss-unk-to" data-unk-to{% if cur != 'alias' %} hidden{% endif %}>
         <label class="lss-field" for="u{{ i }}-to">Это на сайте</label>
-        <input id="u{{ i }}-to" name="u{{ i }}-to" form="lss-create" value="{{ p.to_name if p else (u.guess.name if u.guess else '') }}"
+        <input id="u{{ i }}-to" name="u{{ i }}-to" maxlength="100" form="lss-create" value="{{ p.to_name if p else (u.guess.name if u.guess else '') }}"
                data-suggest="{{ u.kind }}" data-suggest-list="lss-alias" data-suggest-max="12" autocomplete="off"
                placeholder="Начните вписывать название"{% if err %} aria-invalid="true" aria-describedby="u{{ i }}-err"{% endif %}>
         {% if err %}<p class="field-err" id="u{{ i }}-err">{{ icon('u-warning') }} {{ err }}</p>{% endif %}
@@ -223,7 +223,7 @@
     <select id="lss-camp" name="campaign_id">{% for c in campaigns %}<option value="{{ c.id }}" {{ 'selected' if c.id == campaign_id }} {{ 'disabled' if c.id in heroes_full }}>{{ campaign_title(c) }}{{ ' (мест нет)' if c.id in heroes_full }}</option>{% endfor %}</select>
   </div>
   {% else %}<input type="hidden" name="campaign_id" value="{{ campaign_id }}">{% endif %}
-  <p class="lss-help">{% if is_admin %}Герой будет ваш: игрока можно назначить потом в листе, кнопкой «Редактировать».{% else %}Герой появится у вас черновиком: проверьте лист и отправьте его Мастеру на согласование, как обычно.{% endif %}</p>
+  <p class="lss-help">{% if is_admin %}Герой будет ваш: игрока можно назначить потом в листе, кнопкой «Изменить».{% else %}Герой появится у вас черновиком: проверьте лист и отправьте его Мастеру на согласование, как обычно.{% endif %}</p>
   {% if refusal %}<p class="field-err" role="alert" data-lss-refusal="{{ campaign_id }}">{{ icon('u-warning') }} {{ refusal }}</p>{% endif %}
   <div class="lss-actions">
     <button class="btn" data-lss-go{{ ' disabled' if refusal }}>Создать героя</button>

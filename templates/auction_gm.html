@@ -14,13 +14,13 @@
 <div class="shp-f"><label for="{{ p }}-md">Торги</label><select data-ps-fluid id="{{ p }}-md" name="mode"><option value="open">Вслух</option><option value="sealed"{{ ' selected' if x and x.mode == 'sealed' }}>В конвертах</option></select></div>
 {% endmacro %}
 {% macro talk_fields(p, x=none) %}
-<div class="shp-f shp-all"><label for="{{ p }}-pi">Что говорит ведущий</label><input id="{{ p }}-pi" name="pitch" maxlength="300" value="{{ x.pitch if x }}" placeholder="Из личного собрания герцога!"></div>
-<div class="shp-f shp-all"><label for="{{ p }}-tr">Правда, видите только вы</label><input id="{{ p }}-tr" name="truth" maxlength="600" value="{{ x.truth if x }}" placeholder="Позолота, под ней латунь"></div>
+<div class="shp-f shp-all"><label for="{{ p }}-pi">Что говорит ведущий</label><input id="{{ p }}-pi" name="pitch" maxlength="360" value="{{ x.pitch if x }}" placeholder="Из личного собрания герцога!"></div>
+<div class="shp-f shp-all"><label for="{{ p }}-tr">Правда, видите только вы</label><input id="{{ p }}-tr" name="truth" maxlength="750" value="{{ x.truth if x }}" placeholder="Позолота, под ней латунь"></div>
 {% endmacro %}
 {% macro whisper(x, p) %}
 <form class="auc-line" id="{{ p }}-{{ x.id }}" data-auc-form="whisper" autocomplete="off"><input type="hidden" name="id" value="{{ x.id }}">
   <div class="shp-f auc-w"><label for="{{ p }}-h-{{ x.id }}">Шепнуть герою</label><select data-ps-fluid id="{{ p }}-h-{{ x.id }}" name="hero">{% for h in heroes %}<option value="{{ h.id }}">{{ h.name }}</option>{% endfor %}</select></div>
-  <div class="shp-f"><label for="{{ p }}-t-{{ x.id }}">Что герой заметил</label><input id="{{ p }}-t-{{ x.id }}" name="text" maxlength="300" placeholder="Клеймо мастера сбито"></div>
+  <div class="shp-f"><label for="{{ p }}-t-{{ x.id }}">Что герой заметил</label><input id="{{ p }}-t-{{ x.id }}" name="text" maxlength="360" placeholder="Клеймо мастера сбито"></div>
   <button class="btn btn-ghost">Шепнуть</button><p class="shp-err" role="alert"></p>
 </form>
 {% endmacro %}
@@ -64,7 +64,7 @@
         {% for f in foes %}{% set env = d.envelopes.get(('foe', f.id)) %}
         <li class="{{ 'out' if f.passed }}{{ ' lead' if pub.lead and pub.lead.key == 'foe-' ~ f.id }}">{{ ava(f.face) }}
           <div class="shp-what"><b>{{ f.name }}</b><small{% if f.over %} class="bad"{% endif %}>{{ 'сказал «пас»' if f.passed else f.tip }}</small></div>
-          {% if d.sealed %}{% if not x.revealed %}<form class="auc-env" id="auf-{{ d.key }}-{{ f.id }}" data-auc-form="foe_bid" autocomplete="off"><input type="hidden" name="foe" value="{{ f.id }}"><input id="auf-c-{{ d.key }}-{{ f.id }}" name="cp_t" value="{{ env or f.lim_t }}" placeholder="сумма" aria-label="В конверт: {{ f.name }}" required><button class="btn btn-ghost">{{ 'Заменить' if env else 'В конверт' }}</button></form>{% else %}<b class="auc-envs">{{ env or 'без конверта' }}</b>{% endif %}
+          {% if d.sealed %}{% if not x.revealed %}<form class="auc-env" id="auf-{{ d.key }}-{{ f.id }}" data-auc-form="foe_bid" autocomplete="off"><input type="hidden" name="foe" value="{{ f.id }}"><input id="auf-c-{{ d.key }}-{{ f.id }}" name="cp_t" maxlength="40" value="{{ env or f.lim_t }}" placeholder="сумма" aria-label="В конверт: {{ f.name }}" required><button class="btn btn-ghost">{{ 'Заменить' if env else 'В конверт' }}</button></form>{% else %}<b class="auc-envs">{{ env or 'без конверта' }}</b>{% endif %}
           {% else %}<button type="button" class="btn btn-ghost{{ ' auc-over' if f.over }}" data-auc='{{ {'action': 'foe_bid', 'foe': f.id, 'cp': d.next}|tojson }}'{{ ' disabled' if pub.paused or (pub.lead and pub.lead.key == 'foe-' ~ f.id) }}>{{ d.next_t }}</button>
           <button type="button" class="btn btn-ghost" data-auc='{{ {'action': 'foe_pass', 'foe': f.id}|tojson }}' aria-pressed="{{ 'true' if f.passed else 'false' }}"{{ ' disabled' if pub.paused }}>Пас</button>{% endif %}
         </li>
@@ -82,7 +82,7 @@
           <button class="btn btn-ghost">Записать</button><p class="shp-err" role="alert"></p>
         </form>{% endif %}
         <form class="auc-line one" id="aul-{{ d.key }}" data-auc-form="line" autocomplete="off">
-          <div class="shp-f"><label for="aul-t-{{ d.key }}">Ведущий говорит на телевизоре</label><input id="aul-t-{{ d.key }}" name="text" maxlength="160" placeholder="Неужели никто не даст больше?"></div>
+          <div class="shp-f"><label for="aul-t-{{ d.key }}">Ведущий говорит на телевизоре</label><input id="aul-t-{{ d.key }}" name="text" maxlength="200" placeholder="Неужели никто не даст больше?"></div>
           <button class="btn btn-ghost">Сказать</button><p class="shp-err" role="alert"></p>
         </form>
         {% if heroes %}{{ whisper(x, 'auw') }}{% endif %}
@@ -113,10 +113,10 @@
           <details class="shp-more" id="aue-{{ x.id }}"><summary>Изменить</summary>
             <form class="auc-edit" id="auef-{{ x.id }}" data-auc-form="lot_save" autocomplete="off"><input type="hidden" name="id" value="{{ x.id }}">
               <div class="shp-fields">
-                {% if not x.seller %}<div class="shp-f shp-all"><label for="aue-{{ x.id }}-n">Игроки видят как</label><input id="aue-{{ x.id }}-n" name="name" maxlength="80" value="{{ x.name }}"></div>{% endif %}
+                {% if not x.seller %}<div class="shp-f shp-all"><label for="aue-{{ x.id }}-n">Игроки видят как</label><input id="aue-{{ x.id }}-n" name="name" maxlength="100" value="{{ x.name }}"></div>{% endif %}
                 {{ money_fields('aue-' ~ x.id, x, '') }}
                 {{ talk_fields('aue-' ~ x.id, x) }}
-                {% if x.kind == 'deed' %}<div class="shp-f shp-all"><label for="aue-{{ x.id }}-g">Что узнает победитель</label><textarea id="aue-{{ x.id }}-g" name="gift" maxlength="1000" rows="2">{{ x.gift }}</textarea></div>{% endif %}
+                {% if x.kind == 'deed' %}<div class="shp-f shp-all"><label for="aue-{{ x.id }}-g">Что узнает победитель</label><textarea id="aue-{{ x.id }}-g" name="gift" maxlength="1200" rows="2">{{ x.gift }}</textarea></div>{% endif %}
                 {% for f in foes %}<div class="shp-f"><label for="aue-{{ x.id }}-l{{ f.id }}">Предел: {{ f.name }}</label><input id="aue-{{ x.id }}-l{{ f.id }}" name="lim_{{ f.id }}" maxlength="40" value="{{ x.lims.get(f.id, '') }}" placeholder="{{ f.purse_t or 'без предела' }}"></div>{% endfor %}
               </div>
               <div class="auc-btns"><button class="btn">Сохранить</button><button type="button" class="btn btn-ghost" data-auc='{{ {'action': 'lot_del', 'id': x.id}|tojson }}'>Убрать лот</button></div>
@@ -132,18 +132,18 @@
     <section>
       <h2 class="stage-h">Новый лот</h2>
       <form class="auc-add" id="auc-add" data-auc-form="lot_add" data-reset="1" autocomplete="off">
-        <div class="shp-f auc-thing"><label for="aua-n">Что выставить</label><input id="aua-n" name="name" maxlength="80" placeholder="Кольцо защиты, карта или своё" data-suggest="goods" data-suggest-list="auc-goods" data-suggest-typed required></div>
+        <div class="shp-f auc-thing"><label for="aua-n">Что выставить</label><input id="aua-n" name="name" maxlength="100" placeholder="Кольцо защиты, карта или своё" data-suggest="goods" data-suggest-list="auc-goods" data-suggest-typed required></div>
         <div class="shp-f"><label for="aua-q">Сколько</label><input id="aua-q" name="qty" inputmode="numeric" maxlength="4" placeholder="1"></div>
         <div class="shp-fields shp-all">{{ money_fields('aua') }}</div>
         <details class="shp-more" id="aua-more"><summary>Своя вещь, подделка, слова ведущего</summary>
           <div class="shp-fields">
-            <div class="shp-f"><label for="aua-s">Игроки видят как</label><input id="aua-s" name="shown" maxlength="80" placeholder="Кольцо защиты"></div>
+            <div class="shp-f"><label for="aua-s">Игроки видят как</label><input id="aua-s" name="shown" maxlength="100" placeholder="Кольцо защиты"></div>
             <div class="shp-f"><label for="aua-k">Вид своей вещи</label><select data-ps-fluid id="aua-k" name="kind">{% for k, n in kinds %}<option value="{{ k }}"{{ ' selected' if k == 'gear' }}>{{ n }}</option>{% endfor %}</select></div>
             <div class="shp-f"><label for="aua-r">Редкость</label><select data-ps-fluid id="aua-r" name="rarity"><option value="">Не указана</option>{% for k, n in rarities %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
             {{ pic_field('', 'aua-pic') }}
             {{ talk_fields('aua') }}
-            <div class="shp-f shp-all"><label for="aua-d">Описание</label><textarea id="aua-d" name="notes" maxlength="1000" rows="2"></textarea></div>
-            <div class="shp-f shp-all"><label for="aua-g">Что узнает победитель, если это не вещь</label><textarea id="aua-g" name="gift" maxlength="1000" rows="2"></textarea></div>
+            <div class="shp-f shp-all"><label for="aua-d">Описание</label><textarea id="aua-d" name="notes" maxlength="1200" rows="2"></textarea></div>
+            <div class="shp-f shp-all"><label for="aua-g">Что узнает победитель, если это не вещь</label><textarea id="aua-g" name="gift" maxlength="1200" rows="2"></textarea></div>
             <div class="shp-checks shp-all"><label class="check"><input type="checkbox" id="aua-m" name="magic" value="1"> Магическая</label><label class="check"><input type="checkbox" id="aua-c" name="cursed" value="1"> Проклята (знает только Мастер)</label></div>
           </div>
         </details>
@@ -167,11 +167,11 @@
       <h2 class="stage-h">Соперники <small>{{ foes|length }}</small></h2>
       {% if foes %}<ul class="auc-foes auc-rivals">
         {% for f in foes %}<li>{{ ava(f.face) }}<div class="shp-what"><b>{{ f.name }}</b><small>{% if f.npc_name %}{{ f.npc_name }}{{ ', ' if f.left }}{% endif %}{% if f.left %}осталось {{ f.left }}{% endif %}</small></div>
-          <div class="shp-f"><label for="aup-{{ f.id }}">Деньги на вечер</label><input id="aup-{{ f.id }}" data-auc-purse="{{ f.id }}" value="{{ f.purse_t }}" placeholder="без предела" autocomplete="off"></div>
+          <div class="shp-f"><label for="aup-{{ f.id }}">Деньги на вечер</label><input id="aup-{{ f.id }}" data-auc-purse="{{ f.id }}" maxlength="40" value="{{ f.purse_t }}" placeholder="без предела" autocomplete="off"></div>
           <button type="button" class="icon-btn" data-auc='{{ {'action': 'foe_del', 'foe': f.id}|tojson }}' aria-label="Убрать: {{ f.name }}">{{ icon('u-close') }}</button></li>{% endfor %}
       </ul>{% endif %}
       <form class="auc-newfoe" id="auc-foe" data-auc-form="foe_add" data-reset="1" autocomplete="off">
-        <div class="shp-f"><label for="auo-n">Имя для игроков</label><input id="auo-n" name="name" maxlength="60" placeholder="Леди Морвен"></div>
+        <div class="shp-f"><label for="auo-n">Имя для игроков</label><input id="auo-n" name="name" maxlength="75" placeholder="Леди Морвен"></div>
         {% if npcs %}<div class="shp-f"><label for="auo-c">Или НПС кампании</label><select data-ps-fluid id="auo-c" name="npc"><option value="">Не выбран</option>{% for n in npcs %}<option value="{{ n.id }}">{{ n.name }}</option>{% endfor %}</select></div>{% endif %}
         <div class="shp-f"><label for="auo-l">Силуэт</label><select data-ps-fluid id="auo-l" name="look">{% for k, n in looks %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
         <div class="shp-f"><label for="auo-p">Деньги на вечер</label><input id="auo-p" name="purse" maxlength="40" placeholder="без предела"></div>
@@ -183,8 +183,8 @@
     <section>
       <h2 class="stage-h">Настройки</h2>
       <div class="auc-set">
-        <div class="shp-f"><label for="aut-t">Название</label><input id="aut-t" data-auc-set="title" value="{{ au.title }}" maxlength="120" autocomplete="off"></div>
-        <div class="shp-f"><label for="aut-h">Кто ведёт</label><input id="aut-h" data-auc-set="host" value="{{ au.host }}" maxlength="60" placeholder="Мастер Орвик" autocomplete="off"></div>
+        <div class="shp-f"><label for="aut-t">Название</label><input id="aut-t" data-auc-set="title" value="{{ au.title }}" maxlength="150" autocomplete="off"></div>
+        <div class="shp-f"><label for="aut-h">Кто ведёт</label><input id="aut-h" data-auc-set="host" value="{{ au.host }}" maxlength="75" placeholder="Мастер Орвик" autocomplete="off"></div>
         <div class="shp-f"><label for="aut-p">Между «Раз» и «Два»</label><select data-ps-fluid id="aut-p" data-auc-set="pace">{% for n in paces %}<option value="{{ n }}"{{ ' selected' if n == au.pace }}>{{ n }} с</option>{% endfor %}</select></div>
         <div class="shp-f"><span class="shp-lab">Телевизор</span><label class="switch"><input type="checkbox" id="aut-v" data-auc-set="tv"{{ ' checked' if au.tv }}><span class="slider"></span> Показывать зал</label></div>
         <div class="shp-f"><span class="shp-lab">Каталог</span><label class="switch"><input type="checkbox" id="aut-c" data-auc-set="catalog"{{ ' checked' if au.catalog }}><span class="slider"></span> Виден игрокам</label></div>

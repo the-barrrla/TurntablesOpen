@@ -88,7 +88,7 @@ def install(a):
     def rename(maps, me, rel, f):
         """Названия времён или слоёв из окна (n_<номер карты>)."""
         for x in row_of(maps, head_of(me, rel), rel):
-            name = " ".join((f.get(f"n_{x.id}") or "").split())[:60]
+            name = " ".join((f.get(f"n_{x.id}") or "").split())[:75]
             if not name or name == name_of(x, rel):
                 continue
             if x.rel == rel:
@@ -107,7 +107,7 @@ def install(a):
         if rel not in KINDS or me is None or not me.drawn:
             return redirect(here)
         rename(maps, me, rel, f)
-        name, how, head = " ".join((f.get("name") or "").split())[:60], f.get("how") or "same", head_of(me, rel)
+        name, how, head = " ".join((f.get("name") or "").split())[:75], f.get("how") or "same", head_of(me, rel)
         db, cid = get_db(), m["campaign_id"]
         if not name:
             a.bump(cid)
@@ -141,7 +141,7 @@ def install(a):
         if q.get("region"):
             box = box_of(q.get("box"))
             return {"back": back, "style": style, "from": {"how": "region", "world": url, "box": box}, "link": {"parent": src.id, "rel": "region", "box": ",".join(f"{v:.5f}" for v in box)}} if box else {}
-        head, name = q.get("plane", type=int), " ".join((q.get("name") or "").split())[:60] or "Другой слой"
+        head, name = q.get("plane", type=int), " ".join((q.get("name") or "").split())[:75] or "Другой слой"
         out = {"back": back, "name": name, "link": {"parent": head if head in maps else src.id, "rel": "plane", "rel_name": name}}
         if q.get("how") == "under":
             out.update(above=url, seasons=0, style="under", **{"from": {"how": "under", "world": url}})

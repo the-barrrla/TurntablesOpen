@@ -937,7 +937,7 @@ def install(a):
         kind, size, magic = shop_params(f)
         special = []
         for i in f.getlist("mrow")[:10]:
-            name = " ".join((f.get(f"m{i}_name") or "").split())[:80]
+            name = " ".join((f.get(f"m{i}_name") or "").split())[:100]
             if name:
                 special.append((name, RT._int(f.get(f"m{i}_qty"), 1, 1, 999), " ".join((f.get(f"m{i}_price") or "").split())[:40] or "цена по договорённости"))
         title = " ".join((f.get("title") or "").split())[:120] or SHOP_NAMES[kind]
@@ -1034,7 +1034,7 @@ def install(a):
         data = {"race": NAME_RACE.get(race, ""), "gender": SEX_WORD.get(sx, "")}
         data.update(extra or {})
         nid = db.execute("INSERT INTO npcs (campaign_id, name, data, revealed, listed, companion, in_scene, created_at, updated_at)"
-                         " VALUES (?, ?, ?, '[]', 0, 0, 0, ?, ?)", (cid, name[:80], json.dumps(data, ensure_ascii=False), a.now(), a.now())).lastrowid
+                         " VALUES (?, ?, ?, '[]', 0, 0, 0, ?, ?)", (cid, name[:100], json.dumps(data, ensure_ascii=False), a.now(), a.now())).lastrowid
         a.bump(cid)
         return nid
 
@@ -1084,7 +1084,7 @@ def install(a):
         back = name_params(f)
         if RT._int(f.get("pick"), None, 0, NAME_DIE - 1) is not None:
             back["pick"] = f.get("pick")
-        name = " ".join((f.get("name") or "").split())[:80]
+        name = " ".join((f.get("name") or "").split())[:100]
         if not name:
             flash("Впишите имя — НПС без имени не создаётся.", "error")
             return redirect(url_for("gen_name", cid=cid, **back))
@@ -1164,11 +1164,11 @@ def install(a):
         title = " ".join(TITLE_BAD.sub(" ", line("title", 120)).split()) or TAVERN_LEVEL[level][0]
         race = f.get("owner_race") if f.get("owner_race") in NAME_RACE else ""
         sx = f.get("owner_sex") if f.get("owner_sex") in SEX_WORD else "m"
-        owner = {"name": line("owner_name", 80), "race_name": NAME_RACE.get(race, ""), "sex": sx, "trait": line("owner_trait", 300)}
-        menu = [(line(f"m{i}_name", 120), line(f"m{i}_price", 40)) for i in f.getlist("mrow")[:12]]
+        owner = {"name": line("owner_name", 100), "race_name": NAME_RACE.get(race, ""), "sex": sx, "trait": line("owner_trait", 360)}
+        menu = [(line(f"m{i}_name", 150), line(f"m{i}_price", 50)) for i in f.getlist("mrow")[:12]]
         menu = [(what, price) for what, price in menu if what]
-        hall = [h for h in (line(f"hall{i}", 300) for i in range(HALL_N)) if h]
-        rumor = line("rumor", 400)
+        hall = [h for h in (line(f"hall{i}", 360) for i in range(HALL_N)) if h]
+        rumor = line("rumor", 500)
         to = "wiki" if f.get("to") == "wiki" else "handout"
         note = ""
         if f.get("owner_npc") and owner["name"]:

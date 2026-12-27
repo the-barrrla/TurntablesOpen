@@ -21,7 +21,7 @@ from turntables import lss_skills
 
 HERO = "Изменится только у этого героя."
 PERS = (("traits", "Черты характера"), ("ideals", "Идеалы"), ("bonds", "Привязанности"), ("flaws", "Слабости"))
-LIMITS = {"pers": 2000, "languages": 2000, "backstory": 30000}
+LIMITS = {"pers": 2400, "languages": 2400, "backstory": 30000}
 # щелчок по числу: (заголовок, раздел редактора героя, что сказать)
 NUMBERS = {
     "about": ("Имя, класс, раса и предыстория", "class", "Их выбирают в редакторе героя: от них зависят умения и числа."),
@@ -46,6 +46,10 @@ def _int(value, top):
 
 
 SENT = "Отправлено Мастеру: на листе появится, когда он примет."
+BACK = "Просьба отозвана: на листе всё как было."
+# согласованный герой: о том, что правку решает Мастер, окно говорит до «Сохранить»
+ASK = "Правку решает Мастер: на листе она появится, когда он примет."
+WAITS = " В полях — то, что уже ждёт его решения."
 
 
 def install(a):
@@ -58,12 +62,12 @@ def install(a):
     def save_sheet(ch, change):
         """Личное героя — как в редакторе: версия листа, уведомление владельцу, черновик игрока ждёт согласования заново."""
         db = get_db()
+        if hero_lock.locked(ch):          # согласованный герой: правка уходит Мастеру — вместе с той, что уже ждёт
+            said = hero_lock.window(ch, change)
+            db.commit()
+            return SENT if said == "sent" else BACK if said == "back" else None
         data = json.loads(db.execute("SELECT data FROM characters WHERE id = ?", (ch["id"],)).fetchone()["data"] or "{}")
         change(data)
-        if hero_lock.locked(ch):          # согласованный герой: правка уходит Мастеру
-            said = hero_lock.sheet(ch, a.clean_character_data(data), items=())
-            db.commit()
-            return SENT if said == "sent" else None
         blob = json.dumps(data, ensure_ascii=False)
         db.execute("UPDATE characters SET data = ?, updated_at = ?, updated_by = ? WHERE id = ?", (blob, a.now(), a.current_user()["id"], ch["id"]))
         if not a.is_admin() and ch["approval"] == "pending":
@@ -72,11 +76,18 @@ def install(a):
         a.add_character_revision(db, ch["id"], ch["name"], ch["campaign_id"], ch["owner_id"], blob)
         db.commit()
 
+    def sheet_note(ch, keys):
+        """Подпись окна, которое правит сам лист: у согласованного героя — что решает Мастер и что в полях уже ждёт."""
+        if not hero_lock.locked(ch):
+            return HERO
+        live, now = ch["data"], hero_lock.shown(ch)
+        return ASK + (WAITS if any(live.get(k) != now.get(k) for k in keys) else "")
+
     # ---------- личное ----------
     def story(ch, _arg):
-        d = ch["data"]
+        d = hero_lock.shown(ch)
         pers = d.get("personality") or {}
-        view = {"title": "Личность и предыстория", "note": HERO,
+        view = {"title": "Личность и предыстория", "note": sheet_note(ch, ("personality", "backstory")),
                 "fields": [_area(k, label, pers.get(k), LIMITS["pers"]) for k, label in PERS]
                 + [_area("backstory", "Предыстория", d.get("backstory"), LIMITS["backstory"])],
                 "links": [edit_link(ch, "appearance", "Внешность — в редакторе героя")]}
@@ -91,7 +102,8 @@ def install(a):
         return view, save
 
     def lang(ch, _arg):
-        view = {"title": "Ещё языки", "note": HERO, "fields": [_area("languages", "Запись о языках", ch["data"].get("languages"), LIMITS["languages"])],
+        view = {"title": "Ещё языки", "note": sheet_note(ch, ("languages",)),
+                "fields": [_area("languages", "Запись о языках", hero_lock.shown(ch).get("languages"), LIMITS["languages"])],
                 "links": [edit_link(ch, "prof", "Остальные владения — в редакторе героя")]}
         return view, lambda new: save_sheet(ch, lambda data: data.update(languages=new.get("languages", "").strip()[:LIMITS["languages"]]))
 
@@ -103,7 +115,8 @@ def install(a):
 
     def coins(ch, _arg):
         have = a.load_char_state(ch["id"]).get("coins", {})
-        view = {"title": "Монеты", "note": HERO, "row": True, "fields": [_num(k, label, have.get(k, 0), 10**7) for k, label in a.COINS]}
+        view = {"title": "Монеты", "note": "Потратить можно сразу, прибавку решает Мастер." if hero_lock.locked(ch) else HERO, "row": True,
+                "fields": [_num(k, label, have.get(k, 0), 10**7) for k, label in a.COINS]}
 
         def save(new):
             snap, st = a.Snapshot().char(ch["id"]), a.load_char_state(ch["id"])
@@ -160,20 +173,21 @@ def install(a):
             same = bool(rec) and rec["name"] == row["name"]
             notes = data.get("notes") or ""
             mine = bool(rec) and bool(notes) and notes != FT.item_note(rec)         # заметка именно этого героя, не описание вещи
-            name = {"id": "name", "label": "Название" if same or not rec else "Название у этого героя", "type": "text", "value": row["name"], "limit": 80}
+            name = {"id": "name", "label": "Название" if same or not rec else "Название у этого героя", "type": "text", "value": row["name"], "limit": 100}
             view["fields"] = [name, qty]
             if rec:
                 view["fields"].insert(1, _area("desc", "Описание", rec.get("desc"), 4000))
                 view["where"] = "Вещь из справочника"
                 view["note"] = ("Название и описание изменятся" if same else "Описание изменится") + " на всём сайте: в справочнике, у всех героев и в лавках."
             else:
-                view["note"] = HERO + (" Этой вещи нет в справочнике." if a.is_admin() else "")
+                view["note"] = "Уменьшить количество можно сразу, остальное решает Мастер." if hero_lock.locked(ch) \
+                    else HERO + (" Этой вещи нет в справочнике." if a.is_admin() else "")
             if mine or not rec:
                 view["fields"].insert(-1, _area("notes", "Заметка у этого героя" if rec else "Описание", notes, 1000))
 
         def save(new):
             db, uid = get_db(), a.current_user()["id"]
-            title = " ".join(new.get("name", row["name"]).split())[:80]
+            title = " ".join(new.get("name", row["name"]).split())[:100]
             if not title:
                 return "Впишите название."
             shared = {"desc": new["desc"]} if rec and "desc" in new else {}
@@ -185,7 +199,7 @@ def install(a):
                     return err
             now = json.loads(db.execute("SELECT data FROM items WHERE id = ?", (row["id"],)).fetchone()["data"] or "{}")       # описание могло уже разойтись по вещам
             if "notes" in new:
-                now["notes"] = new["notes"].strip()[:1000]
+                now["notes"] = new["notes"].strip()[:1200]
             n = _int(new["qty"], 9999) if "qty" in new else None
             n = row["qty"] if n is None else n
             if hero_lock.locked(ch):
@@ -220,11 +234,12 @@ def install(a):
     def new_item(ch, _arg):
         eq = HB.seen_equipment()
         names = sorted({x["name"] for sec in ("weapons", "armor", "gear") for x in eq[sec]}, key=str.casefold)
-        view = {"title": "Новая вещь", "note": "Название из справочника — вещь придёт со своими свойствами. Другое название — будет своя вещь героя.",
-                "fields": [{"id": "name", "label": "Название", "type": "list", "value": "", "limit": 80, "list": names}, _num("qty", "Количество", 1, 9999)]}
+        view = {"title": "Новая вещь", "note": "Название из справочника — вещь придёт со своими свойствами. Другое название — будет своя вещь героя."
+                + (" Вещь появится, когда Мастер примет." if hero_lock.locked(ch) else ""),
+                "fields": [{"id": "name", "label": "Название", "type": "list", "value": "", "limit": 100, "list": names}, _num("qty", "Количество", 1, 9999)]}
 
         def save(new):
-            title = " ".join(new.get("name", "").split())[:80]
+            title = " ".join(new.get("name", "").split())[:100]
             if not title:
                 return "Впишите название."
             from werkzeug.datastructures import MultiDict
@@ -276,8 +291,8 @@ def install(a):
             abort(400)
         ids = {f["id"] for f in view["fields"]}
         err = save({k: v.replace("\r\n", "\n") for k, v in request.form.items() if k in ids})
-        if err == SENT:
-            return jsonify(ok=True, note=SENT)
+        if err in (SENT, BACK):
+            return jsonify(ok=True, note=err)
         return (jsonify(ok=False, error=err), 400) if err else jsonify(ok=True)
 
     def skipped(ch):

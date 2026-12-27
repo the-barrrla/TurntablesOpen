@@ -140,7 +140,7 @@
     <p class="dt-err" role="alert"></p></form>
   {% endfor %}
   {% for x in v.acts if x.asks and t.status == 'rolls' %}{% set nid = 'nt-' ~ v.id ~ '-' ~ x.u %}
-  <form class="dt-note" data-u="{{ x.u }}"><div class="dt-f"><label for="{{ nid }}">{{ x.n }}: {{ 'что узнал герой' if x.out.facts else 'кто это' }}{% if x.topic %}. {{ x.topic }}{% endif %}</label><input id="{{ nid }}" name="text" maxlength="240" value="{{ x.note }}" placeholder="Можно рассказать и вслух"></div><button class="btn btn-ghost">{{ 'Исправить' if x.note else 'Показать игроку' }}</button></form>
+  <form class="dt-note" data-u="{{ x.u }}"><div class="dt-f"><label for="{{ nid }}">{{ x.n }}: {{ 'что узнал герой' if x.out.facts else 'кто это' }}{% if x.topic %}. {{ x.topic }}{% endif %}</label><input id="{{ nid }}" name="text" maxlength="300" value="{{ x.note }}" placeholder="Можно рассказать и вслух"></div><button class="btn btn-ghost">{{ 'Исправить' if x.note else 'Показать игроку' }}</button></form>
   {% endfor %}
 </div>
 {% endmacro %}
@@ -153,7 +153,7 @@
     <div class="dt-f"><label for="cn-{{ key }}">к{{ x.table|length }}</label><input class="dt-die" id="cn-{{ key }}" type="number" min="1" max="{{ x.table|length }}" inputmode="numeric" data-comp-n></div>
     <div class="dt-f"><label for="cs-{{ key }}">Или из таблицы</label><select id="cs-{{ key }}" data-comp-s><option value="">Выберите строку</option>{% for t_ in x.table %}<option value="{{ t_ }}">{{ loop.index }}. {{ t_ }}</option>{% endfor %}</select></div>
   </div>
-  <div class="dt-f"><label for="ct-{{ key }}">Что случилось</label><textarea id="ct-{{ key }}" name="text" rows="2" maxlength="300" placeholder="Можно написать своё">{{ x.ct }}</textarea></div>
+  <div class="dt-f"><label for="ct-{{ key }}">Что случилось</label><textarea id="ct-{{ key }}" name="text" rows="2" maxlength="360" placeholder="Можно написать своё">{{ x.ct }}</textarea></div>
   <p class="dt-err" role="alert"></p>
   <div class="dt-btns"><button class="btn" value="shown">Показать игроку</button><button class="btn btn-ghost" value="later">Сыграет позже</button><button class="btn btn-ghost" value="drop">Убрать</button></div>
 </form>

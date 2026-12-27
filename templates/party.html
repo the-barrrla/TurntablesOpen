@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_pal_parts.html" import pal_nums, pal_state, pal_hd, pal_acts with context %}
-{% from "_macros.html" import add_card, lss_card, avatar, npc_avatar, dv_badge, cond_chips, aff_chips, val, npc_input, fx_attrs, silhouette with context %}
+{% from "_macros.html" import add_card, lss_card, avatar, npc_avatar, npc_framed, dv_badge, cond_chips, aff_chips, val, npc_input, fx_attrs, silhouette with context %}
 {% from "_checks.html" import chk_compact %}
 {% from "_sign_picker.html" import sign_picker, sign_picker_scripts %}
 {% import "_handouts.html" as ho with context %}
@@ -160,7 +160,7 @@
   <form method="post" action="{{ url_for('party_description', cid=c.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <h2 id="party-description-t">{{ icon('u-edit') }} Описание отряда</h2>
-    <label>Строка под заголовком<input name="description" value="{{ c.party_description }}" maxlength="200" autofocus></label>
+    <label>Строка под заголовком<input name="description" value="{{ c.party_description }}" maxlength="240" autofocus></label>
     <p class="muted small">Пустая строка скрывает описание у игроков.</p>
     <div class="row"><button class="btn">Сохранить</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
   </form>
@@ -206,7 +206,7 @@
   </div>
   <form method="post" action="{{ url_for('log_note', cid=c.id) }}" class="row ctl-row note-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input name="text" class="grow" maxlength="500" aria-label="Заметка в лог" placeholder="Заметка или своё действие" required>
+    <input name="text" class="grow" maxlength="600" aria-label="Заметка в лог" placeholder="Заметка или своё действие" required>
     <input type="hidden" name="gm_only" value="">
     <div class="seg note-who" role="group" aria-label="Кому видна заметка"><button type="button" data-note-who="" aria-pressed="true">Всем</button><button type="button" data-note-who="1" aria-pressed="false">Только мне</button></div>
     <button class="btn btn-small">✎ В лог</button>
@@ -333,13 +333,13 @@
       {# заставка «Новая глава» (turntables/chapter.py): название, глава, дата в мире, эпиграф #}
       {% set chf = chapter_form(c.id, prepd.row if prepd else none) %}
       <input type="hidden" name="chapter_for" value="{{ prepd.row.number if prepd else next_number }}">
-      <label>Название сессии <input name="title" maxlength="200" value="{{ chf.title }}" placeholder="напр. Тропа под корнями"></label>
+      <label>Название сессии <input name="title" maxlength="240" value="{{ chf.title }}" placeholder="напр. Тропа под корнями"></label>
       <div class="row">
         <label style="width:110px">Глава <input type="number" name="chapter" min="0" max="9999" value="{{ chf.n }}" placeholder="{{ prepd.row.number if prepd else next_number }}" inputmode="numeric"></label>
-        <label class="grow">Дата в мире <input name="world_date" maxlength="80" value="{{ chf.date }}" placeholder="{{ chf.date_auto or 'календарь мира не задан' }}"></label>
+        <label class="grow">Дата в мире <input name="world_date" maxlength="100" value="{{ chf.date }}" placeholder="{{ chf.date_auto or 'календарь мира не задан' }}"></label>
       </div>
-      <label>Эпиграф или «Ранее…» (необязательно) <input name="epigraph" maxlength="300" value="{{ chf.epigraph }}" placeholder="Ранее: отряд нашёл карту маяка…"></label>
-      <label>Надпись на обложке летописи (необязательно, одна на всю кампанию) <input name="book_title" maxlength="60" value="{{ chf.book }}" placeholder="напр. {{ c.name }}"></label>
+      <label>Эпиграф или «Ранее…» (необязательно) <input name="epigraph" maxlength="360" value="{{ chf.epigraph }}" placeholder="Ранее: отряд нашёл карту маяка…"></label>
+      <label>Надпись на обложке летописи (необязательно, одна на всю кампанию) <input name="book_title" maxlength="75" value="{{ chf.book }}" placeholder="напр. {{ c.name }}"></label>
       <p class="muted small">Это покажет заставка «Новая глава» — летопись раскрывается у всех и на телевизоре. Без надписи на обложке — только герб. Главу и дату можно не трогать: сайт подставит номер сессии и день из календаря мира. Без названия на странице будет только «Глава».</p>
       <p class="row"><button type="button" class="btn btn-small btn-ghost" data-chapter-preview="{{ url_for('chapter_preview', cid=c.id) }}">▶ Показать на телевизоре</button>
         <span class="muted small" data-chapter-state role="status"></span></p>
@@ -372,7 +372,7 @@
       <p class="muted small">Если выключить, бой останется открытым и продолжится в следующей сессии.</p>
       {% endif %}
       {# заставка конца сессии — книга закрывается (turntables/chapter.py) #}
-      <label>Фраза-тизер (необязательно) <input name="teaser" maxlength="200" value="{{ chapter_form(c.id, ses).teaser }}" placeholder="Кто-то стучит в дверь таверны…"></label>
+      <label>Фраза-тизер (необязательно) <input name="teaser" maxlength="240" value="{{ chapter_form(c.id, ses).teaser }}" placeholder="Кто-то стучит в дверь таверны…"></label>
       <p class="muted small">Её покажет заставка конца сессии: летопись закрывается, под ней — ваша фраза и «Продолжение следует…».</p>
       {% if not dtp.active %}<div class="dt-first"><span>Между сессиями у отряда будет простой?</span><button type="button" class="btn btn-ghost" data-dt-first>{{ icon('u-hourglass') }} Сначала простой…</button></div>{% endif %}
       <div class="row"><button class="btn btn-danger" name="action" value="stop">Завершить</button>
@@ -534,7 +534,7 @@
   {% set v = pal_view(n.id) %}
   <dialog class="modal member-dialog pal-dlg-lead" id="m-npc-{{ n.id }}" aria-labelledby="m-npc-{{ n.id }}-t">
     <div class="md-head">
-      {{ npc_avatar(n, 'portrait md-portrait') }}
+      {{ npc_framed(n, 'portrait md-portrait') }}
       <div>{% set lw = (v.name.split() or ['?'])|map('length')|max %}<h2 id="m-npc-{{ n.id }}-t"{% if v.name|length > 12 or lw > 10 %} class="{{ 'nm-long' if v.name|length > 12 }}{{ ' nm-xlong' if v.name|length > 18 }}{{ ' nm-word' if lw > 10 }}"{% endif %}><a href="{{ url_for('pal_sheet', nid=n.id) }}">{{ v.name }}</a></h2><p class="muted">{{ n.pal.text }}</p></div>
       <button type="button" class="x" data-close-dialog aria-label="Закрыть">×</button>
     </div>
@@ -548,7 +548,7 @@
   {% for n, ntv in companions if not (n.pal and n.pal.mine and not is_admin) %}
   <dialog class="modal member-dialog" id="m-npc-{{ n.id }}" aria-labelledby="m-npc-{{ n.id }}-t">
     <div class="md-head">
-      {{ npc_avatar(n, 'portrait md-portrait') }}
+      {{ npc_framed(n, 'portrait md-portrait') }}
       <div>{% set lw = ((n.name or '?').split() or ['?'])|map('length')|max %}<h2 id="m-npc-{{ n.id }}-t"{% if (n.name or '')|length > 12 or lw > 10 %} class="{{ 'nm-long' if n.name|length > 12 }}{{ ' nm-xlong' if n.name|length > 18 }}{{ ' nm-word' if lw > 10 }}"{% endif %}><a href="{{ url_for('npc_view', nid=n.id) }}">{{ n.name or '???' }}</a></h2><p class="muted">{{ n.pal.text if n.pal else 'НПС-спутник' }}</p></div>
       <button type="button" class="x" data-close-dialog aria-label="Закрыть">×</button>
     </div>
@@ -757,7 +757,7 @@
   <h3 class="loot-sub">Предметы <span class="muted small">{{ loot|length }} {{ loot|length|plural('вид', 'вида', 'видов') }}, {{ loot|sum(attribute='qty') }} шт.{% if ns.w and (is_admin or c.weight_show) %}, {{ ns.w|wt }} фнт.{% endif %}</span></h3>
   <ul class="loot-list">
     {% for it in loot %}
-    {% set bk = book_item(it) if book_item is defined %}{# книга или лист: обложка, «Читать», у Мастера «Править» (templates/_books.html) #}
+    {% set bk = book_item(it) if book_item is defined %}{# книга или лист: обложка, «Читать», у Мастера «Изменить» (templates/_books.html) #}
     {% set tn = torn_item(it) %}{# обрывок карты: картинка, «Рассмотреть», «На стол» (templates/_torn.html) #}
     {% set lpk = pack_view(it) %}{# целый набор: состав «фишками», у Мастера — «Разложить в сундуке» (turntables/packs.py) #}
     <li class="loot-item kind-{{ it.kind }}{{ ' is-magic' if it.data.magic }}{{ ' tome-loot' if bk or tn }}">
@@ -819,7 +819,7 @@
           <input type="hidden" name="row" value="__">
           <div class="la-line">
             <span class="la-num">__</span>
-            <input class="la-name" name="r___name" autocomplete="off" maxlength="80" placeholder="Что нашли: длинный меч, рубин…" aria-label="Название">
+            <input class="la-name" name="r___name" autocomplete="off" maxlength="100" placeholder="Что нашли: длинный меч, рубин…" aria-label="Название">
             <label class="la-qty" title="Сколько"><span>×</span><input name="r___qty" type="number" min="1" value="1" inputmode="numeric" aria-label="Сколько"></label>
             <button type="button" class="la-del" title="Убрать строку" aria-label="Убрать строку">{{ icon('u-trash') }}</button>
           </div>
@@ -829,12 +829,12 @@
             <span class="la-rar"><select name="r___rarity" aria-label="Редкость" title="От редкости зависит, как откроется сундук и какой будет карта предмета. «Сама»: магический предмет — необычный, остальное — обычное"><option value="">редкость: сама</option>{% for k, n in loot_rarities %}<option value="{{ k }}">{{ n|lower }}</option>{% endfor %}</select></span>
             <label class="la-chip"><input type="checkbox" name="r___magic" value="1"><span>{{ icon('u-magic') }} магический</span></label>
             <label class="la-chip" title="Игроки увидят название из соседнего поля и пометку «вы не знаете его свойств»"><input type="checkbox" name="r___unid" value="1"><span>неопознан</span></label>
-            <input name="r___unid_name" maxlength="80" placeholder="видимое: «Странный меч»" aria-label="Видимое название неопознанного предмета" class="la-unid">
+            <input name="r___unid_name" maxlength="100" placeholder="видимое: «Странный меч»" aria-label="Видимое название неопознанного предмета" class="la-unid">
             <label class="la-chip" title="Скрыто от игроков и после опознания"><input type="checkbox" name="r___cursed" value="1"><span>проклят</span></label>
             <span class="la-cat" hidden>✓ из справочника</span>
             {{ pic_field('r___') }}
           </div>
-          <textarea class="la-notes" name="r___notes" maxlength="1000" rows="1" placeholder="Описание (необязательно): светится в темноте, гравировка «Для М.»…"></textarea>
+          <textarea class="la-notes" name="r___notes" maxlength="1200" rows="1" placeholder="Описание (необязательно): светится в темноте, гравировка «Для М.»…"></textarea>
         </fieldset>
       </template>
       <div class="la-coins">
@@ -884,7 +884,7 @@
 <!-- ======================= Раздаточные материалы ======================= -->
 <section class="party-section" id="handouts" data-tab="Материалы" data-tab-icon="u-portrait"{% if handout_active %} data-tab-badge="•" data-tab-hot="1"{% elif handouts and not is_admin %} data-tab-badge="{{ handouts|length }}"{% endif %}>
   <div class="section-head"><h2>{{ icon('u-portrait') }} Материалы</h2>{{ help_q('handouts') }}
-    {% if is_admin %}<span class="party-section-actions"><button type="button" class="btn btn-small" data-dialog="ho-new">+ Материал</button></span>{% endif %}
+    {% if is_admin %}<span class="party-section-actions"><button type="button" class="btn btn-small" data-dialog="ho-new">{{ icon('u-plus') }} Новый материал</button></span>{% endif %}
   </div>
   {% if is_admin %}{{ ho.gm_section(c, handouts, handout_players, handout_sessions, handout_active, handout_default, url_for('party', cid=c.id) ~ '#handouts', add_button=False) }}
   {% else %}{{ ho.player_list(handouts, 'Пока Мастер ничего не показывал. Когда он покажет карту, письмо или картинку, она откроется у вас поверх экрана, а потом останется здесь и в разделе своей сессии на главной.') }}{% endif %}

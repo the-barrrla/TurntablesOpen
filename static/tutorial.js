@@ -9,6 +9,22 @@
   var path = function () { return location.pathname + location.search; };
 
   function onPage(j) { return !j.page || !j.at || new RegExp(j.at).test(path()); }
+  /* «Свёрнуто» помнится между страницами, пока идёт это обучение (как «пауза»), — отдельно для учебной кампании и для
+     остальных: в настоящей игре окошко само встаёт значком и не закрывает добычу и кнопки, пока его не развернут. */
+  function away() { return !!(st && st.cid && window.LIVE && LIVE.cid && +LIVE.cid !== +st.cid); }
+  function minKey() { return 'tut-min:' + st.started + (away() ? ':away' : ''); }
+  function minWanted() {
+    var v = null; try { v = localStorage.getItem(minKey()); } catch (e) {}
+    return v === null ? away() : v === '1';
+  }
+  function minSet(on) {
+    card.classList.toggle('min', on);
+    try { localStorage.setItem(minKey(), on ? '1' : '0'); } catch (e) {}
+    place(true);
+  }
+  function minForget() {
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('tut-min:') === 0) localStorage.removeItem(k); }); } catch (e) {}
+  }
   // видно ли: содержимое свёрнутого раздела (details) занимает место, но на экране его нет
   function seen(e) {
     if (!e.getClientRects().length) return false;
@@ -42,10 +58,10 @@
     document.body.appendChild(ring);
     card.addEventListener('click', function (e) {
       var b = e.target.closest('[data-tut]');
-      if (!b && card.classList.contains('min')) { card.classList.remove('min'); place(true); return; }   // нажали на значок — развернуть
+      if (!b && card.classList.contains('min')) { minSet(false); return; }   // нажали на значок — развернуть
       if (!b) return;
       var a = b.dataset.tut;
-      if (a === 'min') { card.classList.toggle('min'); place(true); return; }
+      if (a === 'min') { minSet(!card.classList.contains('min')); return; }
       if (a === 'skip-ask') { ask(true); return; }
       if (a === 'skip-no') { ask(false); return; }
       b.disabled = true;
@@ -175,9 +191,10 @@
     document.addEventListener('click', h, true);
   }
   function apply(j) {
-    if (!j.on) { document.body.classList.remove('tutorial-running'); document.body.style.removeProperty('--tutorial-space'); card.remove(); ring.remove(); clearInterval(timer); clearTimeout(skipTimer); clearTimeout(seek); clearTimeout(aside); st = null; return; }
+    if (!j.on) { document.body.classList.remove('tutorial-running'); document.body.style.removeProperty('--tutorial-space'); card.remove(); ring.remove(); clearInterval(timer); clearTimeout(skipTimer); clearTimeout(seek); clearTimeout(aside); st = null; minForget(); return; }
     var first = !st;
     st = j;
+    if (first) card.classList.toggle('min', minWanted());
     var s2 = j.key + '|' + onPage(j) + '|' + (j.act || '');
     if (s2 !== sig) { sig = s2; render(); bindEvent(); place(true); clearTimeout(aside); aside = setTimeout(clear, 600); } else place();
     if (first) skipLater();

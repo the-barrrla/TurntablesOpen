@@ -33,13 +33,22 @@
     if (e.target.name) sync(e.target);
     if (e.target.name === 'attitude') markAtt();
   });
-  // портрет: новая картинка после кадрирования — и в превью
-  var pv = document.getElementById('portrait-preview'), npImg = document.getElementById('np-img');
+  // портрет: новая картинка, кадр или форма края — и в превью; окно кадра новой картинки начинает с нынешней формы
+  var pv = document.getElementById('portrait-preview'), npImg = document.getElementById('np-img'),
+      file = document.getElementById('f-portrait'), noPic = document.getElementById('portrait-empty-tpl');
+  function syncPic() {
+    var img = document.getElementById('portrait-preview'), pic = null;
+    if (img && img.tagName === 'IMG') { pic = document.createElement('img'); pic.className = img.className; pic.alt = ''; pic.src = img.src; }
+    else if (noPic) pic = noPic.content.querySelector('svg').cloneNode(true);
+    if (pic) npImg.replaceChildren(pic);
+    if (file) file.dataset.cropMask = img && img.tagName === 'IMG' ? img.className : '';
+  }
   if (pv && npImg && window.MutationObserver) {
+    syncPic();
     new MutationObserver(function () {
-      var img = document.getElementById('portrait-preview');
-      if (img && img.tagName === 'IMG') npImg.innerHTML = '<img src="' + img.src + '" alt="">';
-    }).observe(pv.parentNode, {childList: true, subtree: true, attributes: true, attributeFilter: ['src']});
+      syncPic();
+      form.dispatchEvent(new Event('change', {bubbles: true}));       // «Не сохранено» (data-unsaved)
+    }).observe(pv.parentNode, {childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class']});
   }
 
   /* ---------- быстрый / полный ---------- */

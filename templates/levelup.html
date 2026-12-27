@@ -309,7 +309,7 @@
         <section class="lu-block" data-debt="text" data-debt-name="Ваш выбор" data-debt-optional>
           <h3 class="stage-h">✎ Ваш выбор<span class="lu-pill" data-pill>по желанию</span></h3>
           {% for feat in plan.text_choices %}
-          <label>{{ feat[1] }}: {{ feat[3].hint }}<input name="choice_{{ loop.index0 }}" maxlength="300" value="{{ form.get('choice_' ~ loop.index0, '') }}"></label>
+          <label>{{ feat[1] }}: {{ feat[3].hint }}<input name="choice_{{ loop.index0 }}" maxlength="360" value="{{ form.get('choice_' ~ loop.index0, '') }}"></label>
           {% endfor %}
           <p class="muted small">Запишется в «Выбранные умения» на листе.</p>
         </section>

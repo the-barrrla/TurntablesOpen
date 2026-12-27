@@ -10,4 +10,4 @@
     <li><span><b>{{ r.ch.name }}</b><small>{{ r.why }}</small></span>{% if r.hurt %}<label><span class="sr-only">Урон, {{ r.ch.name }}</span><input name="a{{ r.ch.id }}" type="number" min="0" max="999" inputmode="numeric" autocomplete="off" data-cut="{{ r.cut }}" required></label>{% endif %}</li>
   {% endfor %}</ul>
 </div>
-{% if touched and feel %}<label class="aff-f"><span>Что чувствует герой (увидит игрок)</span><textarea name="feel" rows="2" maxlength="400">{{ feel }}</textarea></label>{% endif %}
+{% if touched and feel %}<label class="aff-f"><span>Что чувствует герой (увидит игрок)</span><textarea name="feel" rows="2" maxlength="500">{{ feel }}</textarea></label>{% endif %}

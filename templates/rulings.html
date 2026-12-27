@@ -55,7 +55,7 @@
         <form method="post" action="{{ url_for('ruling_decide', rid=qn.id) }}" class="rq-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           {% if qn.kind == 'tool' %}<div class="bkt-facts">{{ ask_facts(break_ruling(qn.id)) }}</div>{% endif %}
-          <input name="comment" maxlength="400" placeholder="Комментарий игроку (необязательно)" aria-label="Комментарий игроку">
+          <input name="comment" maxlength="500" placeholder="Комментарий игроку (необязательно)" aria-label="Комментарий игроку">
           <div class="rq-btns">
             {% if qn.kind == 'ref' %}<button class="btn" name="action" value="accept">✓ Спасибо, поправлю</button>
             <button class="btn btn-ghost" name="action" value="return">Это не ошибка</button>

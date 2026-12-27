@@ -269,7 +269,7 @@ CR_TEXT = re.compile(r"1/[248]|\d{1,2}")
 DICE = re.compile(r"\d{1,2}к\d{1,3}([+-]\d{1,3})?|\d{1,3}")
 
 
-def line(v, lim=80):
+def line(v, lim=100):
     return " ".join(str(v if isinstance(v, (str, int, float)) else "").split())[:lim]
 
 
@@ -293,7 +293,7 @@ def _by(v, one):
     if not isinstance(v, dict):
         return None
     if v.get("col"):
-        return {"col": line(v["col"], 40)}
+        return {"col": line(v["col"], 50)}
     if isinstance(v.get("by"), list):
         rows = {num(r[0], 1, 20, 1): one(r[1]) for r in v["by"][:20] if isinstance(r, list) and len(r) == 2 and r[1] not in (None, "")}
         return {"by": [[lv, rows[lv]] for lv in sorted(rows)]}
@@ -408,7 +408,7 @@ def clean_fields(fields, raw, ctx, err, what, whole=True):
             grow = _by(v, lambda x: num(x, 0, 30, 0))
             out[k] = grow if grow and "by" in grow and grow["by"] else num(v if not isinstance(v, dict) else 1, 1, 30, 1)
         elif t == "dice":
-            one = (lambda x: line(x, 40)) if fd.get("text") else dice
+            one = (lambda x: line(x, 50)) if fd.get("text") else dice
             grow = _by(v, one)
             out[k] = grow if grow else one(v)
             _known_col(out[k], ctx, err, what)
@@ -452,7 +452,7 @@ def clean_spells(v, err, what):
     from turntables import homebrew as HB
     out = []
     for name in (v if isinstance(v, list) else re.split(r"[,;\n]", v) if isinstance(v, str) else [])[:60]:
-        name = line(name, 100)
+        name = line(name, 120)
         en = name and HB._spell_en(name)
         if en:
             ru = HB._spell_ru(en)

@@ -40,6 +40,12 @@ def spell_by_en(name):
     return SPELLS_BY_EN.get((name or "").lower())
 
 
+def spell_key(sp):
+    """Название, под которым заклинание записано в умениях и находится через spell_by_en: английское, а у своего заклинания
+    Мастера (английского у него нет) — его собственное. Свои попадают в SPELLS_BY_EN в own_spells.sync."""
+    return sp.get("en") or sp.get("name") or ""
+
+
 _SPELL_REF = re.compile(r"\[([^\]\n]+)\]")
 _REF_WORDS = r"((?:[\w’'/-]+[  ]+){%d})$"      # последние N слов перед скобкой
 
@@ -2001,7 +2007,7 @@ def class_spells(data, g, level, cls_id=None, gifts=True):
 
     def from_fx(sp, default):
         """Способы из данных умения (spells_cast) или default, если умение их не задаёт."""
-        specs = fx_cast.get(sp["en"].lower()) if sp else None
+        specs = fx_cast.get(spell_key(sp).lower()) if sp else None
         return [cast_way(x, sp) for x in ki_ups(specs or default, sp, level)] if sp else []
 
     for set_id, ids in g["chosen"].items():
@@ -2075,8 +2081,8 @@ def class_spells(data, g, level, cls_id=None, gifts=True):
             if own and all(w["id"] != own for w in sp["ways"]):
                 sp["ways"].insert(0, cast_way(own, sp))
         sp["source"] = sp["tag"] or cls_name or ""
-        if sp["tag"] == "всегда подготовлено" and sp["en"].lower() in always_src:
-            sp["source"] = f"{always_src[sp['en'].lower()]} — всегда подготовлено"
+        if sp["tag"] == "всегда подготовлено" and spell_key(sp).lower() in always_src:
+            sp["source"] = f"{always_src[spell_key(sp).lower()]} — всегда подготовлено"
     return sorted(out, key=lambda x: (x["level"], x["name"]))
 
 

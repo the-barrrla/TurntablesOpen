@@ -1,0 +1,29 @@
+/* «Всё своё» (templates/own_all.html, turntables/own_all.py): вид, его записи и кнопка — строкой; колонки общие на весь список */
+.oa { margin-top: var(--sp-5); }
+.oa > h2 { margin: 0 0 var(--sp-3); font-size: var(--fs-xl); }
+.oa ul { list-style: none; margin: 0; padding: 0; }
+.oa-list { display: grid; grid-template-columns: auto 12em minmax(0, 1fr) 15em; border: var(--border-w) solid var(--hairline);
+  border-radius: var(--r-lg); background: var(--panel); overflow: clip; }
+.oa-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; column-gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); scroll-margin-top: 6em; }
+.oa-row + .oa-row { border-top: var(--border-w) solid var(--hairline); }
+.oa-row:target { background: var(--accent-faint); }
+.oa-row.is-empty .ref-tile-ic { background: transparent; color: var(--muted); }
+.oa-t { margin: 0; font-size: var(--fs-md); line-height: var(--lh-snug); }
+.oa-t a { color: inherit; text-decoration: none; }
+@media (hover: hover) { .oa-t a:hover { color: var(--accent-text); text-decoration: underline; } }
+.oa-n { color: var(--muted); font: var(--fs-sm) var(--font-num); font-variant-numeric: tabular-nums; }
+.oa-items ul { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.oa-items .chip { flex-wrap: wrap; gap: 0 var(--sp-2); min-height: 2.2em; white-space: normal; overflow-wrap: anywhere; }
+.oa-items .hb-mark { margin-left: 0; }
+.oa-more { margin-top: var(--sp-2); }
+.oa-more summary { width: max-content; color: var(--accent-text); font: var(--fs-sm) var(--font-ui); cursor: pointer; }
+.oa-more ul { margin-top: var(--sp-2); }
+.oa-new { justify-content: flex-start; }
+@media (pointer: coarse) { .oa-items .chip, .oa-more summary, .oa-new { min-height: var(--touch); } .oa-more summary { align-content: center; } }
+@media (max-width: 700px) {
+  .oa-list { grid-template-columns: auto minmax(0, 1fr); }
+  .oa-row { row-gap: var(--sp-2); }
+  .oa-items, .oa-new { grid-column: 2; }
+  .oa-new { justify-self: start; }
+  .oa-row.is-empty .oa-items { display: none; }
+}

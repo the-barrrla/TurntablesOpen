@@ -102,14 +102,14 @@ def clean(f):
     atk = []
     for i in (1, 2):
         hit = dice(f.get(f"dice{i}")).replace("k", "к").replace("d", "к")
-        if hit and _words(f.get(f"atk{i}"), 40):
-            atk.append([_words(f.get(f"atk{i}"), 40), ("1" + hit) if hit.startswith("к") else hit, f.get(f"dt{i}") if f.get(f"dt{i}") in DTYPES else DTYPES[0],
+        if hit and _words(f.get(f"atk{i}"), 50):
+            atk.append([_words(f.get(f"atk{i}"), 50), ("1" + hit) if hit.startswith("к") else hit, f.get(f"dt{i}") if f.get(f"dt{i}") in DTYPES else DTYPES[0],
                         f.get(f"in{i}") if f.get(f"in{i}") in WHERE else "both", "finesse" if f.get("ab") == "dex" else "str"])
-    beast = _words(f.get("beast"), 24).lower() or "зверь"
-    return {"name": _words(f.get("name"), 40), "beast": beast, "ab": f.get("ab") if f.get("ab") in ABIL else "str", "score": _num(f.get("score"), 0, 30),
+    beast = _words(f.get("beast"), 30).lower() or "зверь"
+    return {"name": _words(f.get("name"), 50), "beast": beast, "ab": f.get("ab") if f.get("ab") in ABIL else "str", "score": _num(f.get("score"), 0, 30),
             "ac": _num(f.get("ac"), 0, 5), "dc": _num(f.get("dc"), 1, 40, 12), "go": go, "dark": f.get("dark") if f.get("dark") in ("all", "beast") else "",
             "keen": f.get("keen") if f.get("keen") in KEEN else "", "immune": int(f.get("immune") == "1"), "atk": atk,
-            "own": [_words(f.get("own_text"), 200)] if _words(f.get("own_text"), 200) else [], "align": _words(f.get("align"), 40), "feel": _words(f.get("feel"), 300)}
+            "own": [_words(f.get("own_text"), 240)] if _words(f.get("own_text"), 240) else [], "align": _words(f.get("align"), 50), "feel": _words(f.get("feel"), 360)}
 
 
 def brief(p):

@@ -50,14 +50,14 @@ UPDATE OR IGNORE text_edits SET field = 'summary' WHERE field = 'full' AND key L
     AND NOT EXISTS (SELECT 1 FROM wiki_seeds WHERE id = 'infusion-summary');
 INSERT OR IGNORE INTO wiki_seeds (id) VALUES ('infusion-summary');
 """
-LIMIT = 6000
+LIMIT = 7500
 FACTS = {"time": "Время", "range": "Дистанция", "components": "Компоненты", "material": "Материал", "duration": "Длительность"}
 FIELDS = {"summary": "Кратко", **FACTS, "full": "Полное описание", "higher": "На больших уровнях"}       # порядок полей в окне
 SPELL = {f: "desc" if f == "full" else f for f in FIELDS}      # поле окна → поле заклинания
 INFUSION = {"summary": "desc", "full": "full"}                 # …и инфузии: desc у неё — краткая строка листа
 ITEM = {"summary": "effect", "full": "desc"}                   # …и магического предмета
-ITEM_LIMITS = {"summary": 120, "full": 4000}                   # длиннее форма предмета не хранит (homebrew.clean)
-LIMITS = {"summary": 300, "time": 200, "range": 80, "components": 20, "material": 500, "duration": 80}
+ITEM_LIMITS = {"summary": 150, "full": 5000}                   # длиннее форма предмета не хранит (homebrew.clean)
+LIMITS = {"summary": 360, "time": 240, "range": 100, "components": 20, "material": 600, "duration": 100}
 
 _lock = threading.Lock()
 _state = {"sig": None, "ver": 0, "undo": [], "edits": {}, "was": {}, "ref": set()}
@@ -101,7 +101,7 @@ def changed_fields(key):
     if key in _state["ref"]:
         out += [("описание" if f == "full" else FIELDS[f][0].lower() + FIELDS[f][1:]) for f in FIELDS if (key, f) in _state["edits"]]
     if CE.changed(key):
-        out.append("в мастерской классов")
+        out.append("правила")
     return ", ".join(out)
 
 

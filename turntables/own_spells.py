@@ -1,4 +1,4 @@
-"""Свои заклинания Мастера: «Мои заклинания» по образцу «Моих врагов» в бестиарии.
+"""Свои заклинания Мастера: «Свои заклинания» по образцу «Своих врагов» в бестиарии.
 
 Мастер собирает заклинание из тех же частей, что у справочных: карточка, числа (форма «Числа заклинания»), кому
 доступно. Готовые заклинания подмешиваются в общий список сервера (dnd_data.SPELLS, SPELLS_BY_ID, SPELL_SUMMARIES,
@@ -52,6 +52,7 @@ OFFER = {"pending": "ждёт решения Мастера", "returned": "во�
 OFFER_KEYS = ("by", "by_name", "for", "offer", "offer_note")
 BASE = [sp for sp in D.SPELLS if sp["book_id"] != "own"]          # справочник без своих (общий список собирается заново)
 BASE_NAMES = {sp["name"].casefold() for sp in BASE}
+BASE_EN = dict(D.SPELLS_BY_EN)                                    # поиск по названию без своих (D.spell_by_en)
 SCHOOLS = sorted({sp["school"] for sp in BASE})
 CASTERS = [c for c in D.CLASSES if c["id"] in {cl for sp in BASE for cl in sp.get("classes") or []}]
 # Ориентир Руководства Мастера («Урон заклинаний»): круг → (одна цель, несколько целей)
@@ -67,7 +68,7 @@ MOTIFS = [("comet", "Снаряд", "fire-bolt"), ("lob", "Пузырь по д�
           ("wall", "Стена пламени", "wall-of-fire")]
 MOTIF_IDS = {m for m, _, _ in MOTIFS}
 FX_FILE = "own-spells-fx.js"        # отдаётся как static/own-spells-fx.js: регистрирует ролики своих заклинаний (FX.DMG.addSpell)
-LIMITS = {"name": 80, "time": 120, "range": 80, "material": 300, "duration": 80, "summary": 200, "desc": 6000, "higher": 2000}
+LIMITS = {"name": 100, "time": 150, "range": 100, "material": 360, "duration": 100, "summary": 240, "desc": 7500, "higher": 2400}
 _STATIC = Path(__file__).resolve().parent.parent / "static"
 _lock = threading.Lock()
 _state = {"fp": None, "ver": 0, "all": []}
@@ -149,10 +150,13 @@ def sync(db, force=False):
             by_id[s["id"]], summ[s["id"]], auto[s["id"]] = s, s["summary"], SN.parse(s)
         for s in live:
             names.setdefault(s["name"].casefold(), s)
+        by_en = dict(BASE_EN)       # умения классов называют заклинание по-английски; у своего английского нет — оно под своим названием
+        for s in live:
+            by_en.setdefault(D.spell_key(s).lower(), s)
         books = {k: v for k, v in D.SPELL_BOOKS.items() if k != "own"}
         if spells:                  # книга «Свои заклинания» есть, пока есть хоть одно своё (для запретов и подписей)
             books["own"] = dict(BOOK, count=len(live))
-        D.SPELLS_BY_ID, D.SPELL_SUMMARIES, SN.AUTO, campaign_stats.SPELLS = by_id, summ, auto, names
+        D.SPELLS_BY_ID, D.SPELL_SUMMARIES, SN.AUTO, campaign_stats.SPELLS, D.SPELLS_BY_EN = by_id, summ, auto, names, by_en
         if "own" in books:        # книга появляется раньше заклинаний, а пропадает после них (spell_rules.book_counts)
             D.SPELL_BOOKS, D.SPELLS = books, BASE + live
         else:
@@ -470,7 +474,7 @@ def install(a):
         act = request.form.get("act")
         if d.get("offer") not in ("pending", "returned") or act not in ("return", "reject"):
             abort(400)
-        note = " ".join(str(request.form.get("note") or "").split())[:300]
+        note = " ".join(str(request.form.get("note") or "").split())[:360]
         d["offer"], d["offer_note"] = ("returned" if act == "return" else "rejected"), note
         db.execute("UPDATE own_spells SET data = ?, updated_at = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), a.now(), oid))
         verb = "вернул на доработку" if act == "return" else "отклонил"

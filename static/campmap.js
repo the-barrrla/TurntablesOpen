@@ -295,6 +295,14 @@
       if (!data.path.length) { if (window.Toast) Toast.info('Отменять нечего.'); return; }
       post(URLS.path, {action: 'undo'});
     });
+    // «Стереть путь отряда» (меню «⋯»): отправляется отсюда, как и отмена точки, — карта перерисовывается на месте
+    var clr = wrap.querySelector('[data-cm-clear]');
+    if (clr) clr.addEventListener('submit', function (e) {               // сюда доходит уже после «Стереть?» (base.html)
+      e.preventDefault();
+      var menu = clr.closest('details'); if (menu) menu.open = false;
+      if (!data.path.length) { if (window.Toast) Toast.info('Стирать нечего: пути на этой карте нет.'); return; }
+      post(URLS.path, {action: 'clear'}).then(function (j) { if (j && window.Toast) Toast.ok('Путь отряда стёрт.'); });
+    });
     var dp = document.getElementById('cm-place'), fp = dp.querySelector('form'), cur = null;
     function openPlaceImpl(p, at) {
       cur = {p: p, at: at}; fp.reset();

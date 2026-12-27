@@ -35,7 +35,7 @@
       if (f.kind === 'audio') info.push(m.duration ? fmt(m.duration) : 'разбираю…');
       if (m.artist || m.title) info.push([m.artist, m.title].filter(Boolean).join(' — '));
       return '<li class="pf pf-' + f.kind + '" data-id="' + f.id + '"><div class="pf-thumb">' + thumb(f) + '</div>' +
-        '<input class="pf-name" value="' + esc(f.name) + '" aria-label="Название файла" maxlength="120">' +
+        '<input class="pf-name" value="' + esc(f.name) + '" aria-label="Название файла" maxlength="150">' +
         '<span class="muted small">' + esc(info.join(', ')) + '</span>' +
         (f.kind !== 'image' ? '<audio class="pf-play" src="' + esc(f.url) + '" preload="none" controls></audio>' : '') +
         '<button type="button" class="btn btn-small btn-ghost pf-del" aria-label="Удалить файл">✕</button></li>';
@@ -174,7 +174,7 @@
       return '<li class="hf" data-i="' + i + '"><div class="hf-pic">' + pic + '</div><div class="hf-main">' +
         '<div class="row"><label class="grow">Картинка, гифка или видео <select data-k="file">' + options('visual', fr.file, '— без картинки, только текст —') + '</select></label>' +
         '<label>Секунд <input type="number" data-k="dur" min="1" max="120" step="0.5" value="' + (fr.dur || 6) + '" style="width:80px"></label></div>' +
-        '<label>Текст (каждая строка появляется отдельно) <textarea data-k="text" rows="2" maxlength="600">' + esc(fr.text || '') + '</textarea></label>' +
+        '<label>Текст (каждая строка появляется отдельно) <textarea data-k="text" rows="2" maxlength="750">' + esc(fr.text || '') + '</textarea></label>' +
         '<div class="hf-sounds">' + (fr.sounds || []).map(function (s, j) {
           return '<div class="row hs" data-j="' + j + '"><label class="grow">Звук <select data-s="file">' + options('audio', s.file, '— выберите —') + '</select></label>' +
             '<label>С секунды кадра <input type="number" data-s="at" min="0" step="0.5" value="' + (s.at || 0) + '" style="width:80px"></label>' +

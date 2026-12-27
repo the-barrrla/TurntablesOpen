@@ -36,7 +36,7 @@ def calc_spells(hid):
 ok(len(D.SPELLS) == 760 and not any(s["id"].startswith("own-") for s in D.SPELLS), "без своих — 760 справочных заклинаний")
 ok(gm.get("/spells/my").status_code == 200 and "Своих заклинаний пока нет" in text(gm.get("/spells/my")), "Мастеру — пустой список")
 ok(pl.get("/spells/my").status_code in (302, 403) and pl.get("/spells/my/new").status_code in (302, 403), "игроку окно создания закрыто")
-ok("Мои заклинания" in text(gm.get("/")), "пункт «Мои заклинания» в меню Мастера")
+ok("Свои заклинания" in text(gm.get("/")), "пункт «Свои заклинания» в меню Мастера")
 
 # ---------------------------------------------------------------- проверки формы
 r = post("/spells/my/new", **dict(FORM, dt=""))
@@ -62,7 +62,7 @@ with A.app.test_request_context():
 page = text(pl.get("/spell/own-1"))
 ok("Ледяной шар" in page and "Сделать своё" not in page and "Изменить" not in page, "игрок видит страницу, без кнопок Мастера")
 page = text(gm.get("/spell/own-1"))
-ok("★ Своё заклинание" in page and "/spells/my/1/edit" in page and "Выдать герою" in page, "Мастеру — правка, архив, выдать")
+ok('hb-mark-own">своё</span>' in page and "/spells/my/1/edit" in page and "Выдать герою" in page, "Мастеру — правка, архив, выдать")
 ok(pl.get("/ref/spells/own-1").status_code == 200 and "Ледяной шар" in text(pl.get("/ref/spells")), "в справочнике у игрока")
 ok("Свои заклинания" in text(gm.get("/ref/spells")), "в фильтре справочника — источник «Свои заклинания»")
 js = pl.get("/static/spells.json")
@@ -74,7 +74,7 @@ with A.app.test_request_context():
     A.session["uid"] = 1
     ok(any(s["id"] == "own-1" for s in A.spell_npc_list()), "враги и НПС накладывают своё из окна «Действие»")
 gl = text(gm.get("/spells/my"))
-ok("★ Ледяной шар" in gl and "8к6" in gl and "Волшебник" in gl, "в списке Мастера — имя, числа, классы")
+ok(">Ледяной шар</a>" in gl and "8к6" in gl and "Волшебник" in gl, "в списке Мастера — имя, числа, классы")
 
 # ---------------------------------------------------------------- запреты кампании
 ok(R.book_counts()["own"] == (1, 0) and R.banned_ids({"own"}, set()) == {"own-1"}, "кампания может выключить книгу своих")
@@ -84,8 +84,8 @@ ok('value="own"' in text(gm.get(f"/campaign/{seed.cid}/edit")), "книга «С
 page = text(gm.get("/spells/my/new?from=fireball"))
 ok('value="Огненный шар (своё)"' in page and 'value="8к6"' in page and 'value="fireball"' in page and "Копия заклинания «Огненный шар»" in page,
    "«на основе»: карточка и числа справочного, оригинал не тронут")
-ok("Сделать своё на основе" in text(gm.get("/spell/fireball")) and "Сделать своё на основе" not in text(pl.get("/spell/fireball")),
-   "кнопка «Сделать своё на основе» — только Мастеру")
+ok("</svg> На основе</a>" in text(gm.get("/spell/fireball")) and "</svg> На основе</a>" not in text(pl.get("/spell/fireball")),
+   "кнопка «На основе» — только Мастеру")
 r = post("/spells/my/new", **dict(FORM, name="Огненный шар (своё)", dt="fire", base="fireball", level="3"))
 ok(r.status_code == 302 and D.SPELLS_BY_ID["own-2"]["base"] == "fireball", "копия сохранена со ссылкой на основу")
 

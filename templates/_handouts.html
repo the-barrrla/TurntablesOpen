@@ -79,7 +79,7 @@
     <span class="ho-act">
       <button type="button" class="btn btn-small" data-dialog="ho-show-{{ it.id }}">▶ Показать</button>
       {% if it.kind == 'image' %}<a class="btn btn-small btn-ghost" href="{{ url_for('handout_map', hid=it.id) }}" title="Карта с метками и заметками">{{ icon('u-pin') }} Метки</a>{% endif %}
-      <button type="button" class="btn btn-small btn-ghost" data-dialog="ho-edit-{{ it.id }}" title="Править">{{ icon('u-edit') }}</button>
+      <button type="button" class="btn btn-small btn-ghost" data-dialog="ho-edit-{{ it.id }}" title="Изменить">{{ icon('u-edit') }}</button>
       <form method="post" action="{{ url_for('handout_delete', hid=it.id) }}" class="inline" data-sure="Удалить материал «{{ it.title }}»? Файл тоже удалится." data-sure-yes="Удалить">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next_url }}">
         <button class="linkbtn danger" title="Удалить">×</button></form>
@@ -90,16 +90,16 @@
 {% else %}
 <p class="empty-state">{{ icon('u-portrait') }} <span>Материалов пока нет. Загрузите карту, портрет, письмо, видео или звук и в нужный момент нажмите «Показать». У игроков материал откроется поверх экрана на время или пока вы не закроете, а потом останется в разделе своей сессии.</span></p>
 {% endif %}
-{% if add_button %}<p><button type="button" class="btn btn-small" data-dialog="ho-new">+ Материал</button></p>{% endif %}
+{% if add_button %}<p><button type="button" class="btn btn-small" data-dialog="ho-new">{{ icon('u-plus') }} Новый материал</button></p>{% endif %}
 
 <dialog class="modal ho-dialog" id="ho-new" aria-labelledby="ho-new-t">
   <form method="post" action="{{ url_for('handout_new', cid=c.id) }}" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next_url }}">
     <h2 id="ho-new-t">{{ icon('u-portrait') }} Новый материал</h2>
-    <label>Название <input name="title" maxlength="120" placeholder="Карта пещер, письмо барона…"></label>
+    <label>Название <input name="title" maxlength="150" placeholder="Карта пещер, письмо барона…"></label>
     <label>Файл: картинка, видео или звук <input type="file" name="file" accept="image/*,video/*,audio/*" data-drop-target="Материал для игроков|откроется «Новый материал»: показать сейчас или позже|u-portrait" data-drop-open="ho-new"></label>
     {{ sfile_pick(c.id) }}
-    <label>Текст или подпись <span class="muted small">(без файла получится записка)</span><textarea name="body" rows="4" placeholder="Текст письма, надпись на стене… (можно Markdown и [[ссылки]])"></textarea></label>
+    <label>Текст или подпись <span class="muted small">(без файла получится записка)</span><textarea name="body" rows="4" maxlength="20000" placeholder="Текст письма, надпись на стене… (можно Markdown и [[ссылки]])"></textarea></label>
     {{ session_select(sessions, default_session) }}
     {{ replay_fields({'allow': True, 'limit_mode': 'none', 'limit': 1, 'time_mode': 'same', 'seconds': 30}, 'new') }}
     <div class="row"><button class="btn">Добавить</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>
@@ -136,10 +136,10 @@
   <form method="post" action="{{ url_for('handout_edit', hid=it.id) }}" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next_url }}">
     <h2 id="ho-edit-{{ it.id }}-t">{{ icon('u-edit') }} {{ it.title }}</h2>
-    <label>Название <input name="title" maxlength="120" value="{{ it.title }}"></label>
+    <label>Название <input name="title" maxlength="150" value="{{ it.title }}"></label>
     <label>Заменить файл <span class="muted small">(сейчас: {{ it.kind_name|lower }})</span><input type="file" name="file" accept="image/*,video/*,audio/*"></label>
     {{ sfile_pick(c.id) }}
-    <label>Текст или подпись <textarea name="body" rows="4">{{ it.row.body }}</textarea></label>
+    <label>Текст или подпись <textarea name="body" rows="4" maxlength="20000">{{ it.row.body }}</textarea></label>
     {{ session_select(sessions, it.session) }}
     {{ replay_fields(it.replay, it.id) }}
     <div class="row"><button class="btn">Сохранить</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>

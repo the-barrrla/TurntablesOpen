@@ -89,7 +89,7 @@ G, P = text(gm.get("/ref/magic")), text(pl.get("/ref/magic"))
 ok("Плащ защиты" in G and "Плащ защиты" in P and "Палочка огненных шаров" in P, "список открывается у Мастера и у игрока, прежние палочки в нём же")
 for f in ("Тип", "Редкость", "Настройка", "Источник"):
     ok(f in P, f"фильтр «{f}»")
-ok("Свой предмет" in G and "/ref/magic/new" in G and "/ref/magic/new" not in P, "«Свой предмет» — только у Мастера")
+ok("Свой магический предмет" in G and "/ref/magic/new" in G and "/ref/magic/new" not in P, "«Свой магический предмет» — только у Мастера")
 g, p = text(gm.get("/ref/magic/flame-tongue?frag=1")), text(pl.get("/ref/magic/flame-tongue?frag=1"))
 ok("data-ref-price" in g and "501 зм – 5 000 зм" in g and "data-mg-give" in g, "у Мастера в карточке — цена и «Выдать герою»")
 ok("ref-price" not in p and "зм" not in p and "data-mg-give" not in p, "у игрока цены и выдачи нет")

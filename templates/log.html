@@ -105,7 +105,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="after" value="{{ e.id }}"><input type="hidden" name="session" value="{{ sel }}">
         <input name="time" class="mini" value="{{ e.ts[11:19] }}" pattern="\d{1,2}:\d{2}(:\d{2})?" title="чч:мм:сс" aria-label="Время">
-        <input name="text" class="grow" maxlength="500" placeholder="Заметка, чтобы не забыть…" required>
+        <input name="text" class="grow" maxlength="600" placeholder="Заметка, чтобы не забыть…" required>
         <label class="switch sw-line small"><input type="checkbox" name="gm_only" value="1"><span class="slider"></span> только мне</label>
         <button class="btn btn-small">Вставить</button>
       </form>

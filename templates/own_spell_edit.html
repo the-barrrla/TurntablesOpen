@@ -49,7 +49,7 @@
   {% if ask.note %}<p class="small">Ваше замечание: «{{ ask.note }}»</p>{% endif %}
   <form method="post" action="{{ url_for('own_spell_offer_decide', oid=row.id) }}" class="own-ask-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label class="grow">Замечание игроку <input name="note" maxlength="300" placeholder="Урон великоват для 2 круга"></label>
+    <label class="grow">Замечание игроку <input name="note" maxlength="360" placeholder="Урон великоват для 2 круга"></label>
     <button class="btn btn-small btn-ghost" name="act" value="return">Вернуть на доработку</button>
     <button class="btn btn-small btn-ghost danger" name="act" value="reject">Отклонить</button>
   </form>
@@ -60,7 +60,7 @@
       action="{{ (url_for('own_spell_offer', oid=row.id) if row else url_for('own_spell_offer')) if offer else (url_for('own_spell_edit', oid=row.id) if row else url_for('own_spell_edit')) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="base" value="{{ v.base }}">
-  <h1>{{ '✎ ' ~ v.name if row else ('+ Предложить заклинание' if offer else '+ Своё заклинание') }}</h1>
+  <h1>{{ '✎ ' ~ v.name if row else ('Предложить заклинание' if offer else 'Своё заклинание') }}</h1>
   {% if offer %}
     {% if offer.state == 'returned' %}<p class="flash own-offer-note" role="status">Мастер вернул на доработку{% if offer.note %}: «{{ offer.note }}»{% endif %}. Поправьте и отправьте снова.</p>
     {% elif offer.state == 'rejected' %}<p class="flash flash-error own-offer-note" role="status">Мастер отклонил это заклинание{% if offer.note %}: «{{ offer.note }}»{% endif %}.</p>
@@ -72,7 +72,7 @@
   <fieldset class="own-fs" {{ 'disabled' if closed }}>
 
   <h2 class="card-title">Карточка</h2>
-  <label>Название <input name="name" value="{{ v.name }}" maxlength="80" required {{ 'autofocus' if not row }}></label>
+  <label>Название <input name="name" value="{{ v.name }}" maxlength="100" required {{ 'autofocus' if not row }}></label>
   <div class="row">
     <label class="small-f">Круг <select name="level" id="os-level">
       {% for i in range(10) %}<option value="{{ i }}" {{ 'selected' if v.level == i }}>{{ 'Заговор' if i == 0 else i ~ ' круг' }}</option>{% endfor %}</select></label>
@@ -81,9 +81,9 @@
     <label class="check small"><input type="checkbox" name="ritual" value="1" {{ 'checked' if v.ritual }}> ритуал</label>
   </div>
   <div class="row">
-    <label class="grow">Время накладывания <input name="time" value="{{ v.time }}" maxlength="120" list="os-time"></label>
-    <label class="grow">Дистанция <input name="range" value="{{ v.range }}" maxlength="80" list="os-range" placeholder="60 фт."></label>
-    <label class="grow">Длительность <input name="duration" value="{{ v.duration }}" maxlength="80" list="os-duration"></label>
+    <label class="grow">Время накладывания <input name="time" value="{{ v.time }}" maxlength="150" list="os-time"></label>
+    <label class="grow">Дистанция <input name="range" value="{{ v.range }}" maxlength="100" list="os-range" placeholder="60 фт."></label>
+    <label class="grow">Длительность <input name="duration" value="{{ v.duration }}" maxlength="100" list="os-duration"></label>
   </div>
   <datalist id="os-time">{% for t in hints.time %}<option value="{{ t }}">{% endfor %}</datalist>
   <datalist id="os-range">{% for t in hints.range %}<option value="{{ t }}">{% endfor %}</datalist>
@@ -93,11 +93,11 @@
     <label class="check small"><input type="checkbox" name="v" value="1" {{ 'checked' if v.v }}> вербальный</label>
     <label class="check small"><input type="checkbox" name="s" value="1" {{ 'checked' if v.s }}> соматический</label>
     <label class="check small"><input type="checkbox" name="m" value="1" {{ 'checked' if v.m }}> материальный</label>
-    <label class="grow">Материал <input name="material" value="{{ v.material }}" maxlength="300" placeholder="щепотка инея"></label>
+    <label class="grow">Материал <input name="material" value="{{ v.material }}" maxlength="360" placeholder="щепотка инея"></label>
   </div>
-  <label>Коротко, одной строкой <input name="summary" value="{{ v.summary }}" maxlength="200" placeholder="Ледяной взрыв поражает область и замедляет врагов."></label>
-  <label>Описание <textarea name="desc" rows="6" required maxlength="6000">{{ v.desc }}</textarea></label>
-  <label>На больших уровнях <textarea name="higher" rows="2" maxlength="2000">{{ v.higher }}</textarea></label>
+  <label>Коротко, одной строкой <input name="summary" value="{{ v.summary }}" maxlength="240" placeholder="Ледяной взрыв поражает область и замедляет врагов."></label>
+  <label>Описание <textarea name="desc" rows="6" required maxlength="7500">{{ v.desc }}</textarea></label>
+  <label>На больших уровнях <textarea name="higher" rows="2" maxlength="2400">{{ v.higher }}</textarea></label>
 
   <h2 class="card-title">Числа</h2>
   <p class="muted small">Их подставит окно «Действие»: кости с учётом ячейки, вид урона, спасбросок, область и состояние.</p>

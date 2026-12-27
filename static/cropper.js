@@ -177,7 +177,7 @@
       setMaskField(inp.form, m);
       preview(inp.dataset.cropPreview, pv);
       if (inp.hasAttribute('data-crop-submit')) inp.form.submit();
-    }, function () { inp.value = ''; setFields(inp.form, null); }, {mask: inp.dataset.cropMask, shapes: inp.hasAttribute('data-crop-shapes'), maskIdx: -1});
+    }, function () { inp.value = ''; setFields(inp.form, null); }, {mask: inp.dataset.cropMask, shapes: inp.hasAttribute('data-crop-shapes'), maskIdx: maskIdx(inp.dataset.cropMask)});
   });
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-recrop]');

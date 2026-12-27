@@ -248,7 +248,8 @@
       if (cf) { cf.checked = false; f.conc_spell.value = f.conc_rounds.value = ''; }
       if (ri) ri.value = '';
       if (o.value) {
-        setRadio('econ', /бонусн\S* действи/i.test(d) ? 'bonus' : /реакци/i.test(d) ? 'reaction' : 'action');
+        // чем тратится: по тексту умения; у напарника в строке умения этого нет — берём пометку плитки («бонусное», «реакция»)
+        setRadio('econ', /бонусн\S* действи/i.test(d) ? 'bonus' : /реакци/i.test(d) ? 'reaction' : /^(bonus|reaction)$/.test(o.dataset.econ || '') ? o.dataset.econ : 'action');
         var mj = o.dataset.mech ? JSON.parse(o.dataset.mech) : null;
         if (ri && !(mj && mj.some(function (m) { return m.res; }))) Array.prototype.forEach.call(ri.options, function (op) { if (op.value && op.text.toLowerCase().indexOf(o.value.toLowerCase()) === 0) ri.value = op.value; });
         if (o.dataset.tog) setRadio('econ', 'free');           // включается в броске атаки: сама запись хода не тратит

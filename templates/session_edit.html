@@ -8,7 +8,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="row">
     <label class="ses-num">Номер <input type="number" name="number" min="0" inputmode="numeric" value="{{ s.number if s else next_num }}" id="ses-number" aria-describedby="ses-num-hint"></label>
-    <label class="grow">Название (необязательно) <input name="title" maxlength="200" value="{{ s.title if s else '' }}" placeholder="напр. Засада у моста"></label>
+    <label class="grow">Название (необязательно) <input name="title" maxlength="240" value="{{ s.title if s else '' }}" placeholder="напр. Засада у моста"></label>
     {% set legacy = s and s.date and not date_iso %}
     <label>Дата игры {% if legacy %}<input name="date" maxlength="40" value="{{ s.date }}">{% else %}<input type="date" name="date" value="{{ date_iso or '' }}">{% endif %}</label>
   </div>
@@ -53,7 +53,7 @@
     <label class="switch sw-line"><input type="checkbox" name="rollback" value="1" checked><span class="slider"></span> Откатить всё, что изменилось за сессию: хиты, ячейки, ресурсы, состояния, предметы, деньги, повышения уровня, бой, отдых</label>
     <label class="switch sw-line"><input type="checkbox" name="wipe_log" value="1" checked><span class="slider"></span> Удалить строки лога этой сессии</label>
     <label class="switch sw-line"><input type="checkbox" name="wipe_chat" value="1" checked><span class="slider"></span> Удалить сообщения чата, отправленные во время сессии</label>
-    <p class="muted small">Откат идёт по записям лога, которые можно отменить, от последней к первой. Созданные за сессию персонажи и НПС, правки листа через «✎ Редактировать» и статьи вики не откатываются.</p>
+    <p class="muted small">Откат идёт по записям лога, которые можно отменить, от последней к первой. Созданные за сессию персонажи и НПС, правки листа через «Изменить» и статьи вики не откатываются.</p>
     <label>Для подтверждения впишите номер сессии ({{ s.number }}) <input name="confirm_number" inputmode="numeric" required autocomplete="off" pattern="{{ s.number }}" title="Номер сессии: {{ s.number }}"></label>
     <div class="row"><button class="btn btn-danger" name="action" value="delete">Удалить навсегда</button>
       <button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button></div>

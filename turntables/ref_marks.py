@@ -126,7 +126,7 @@ def install(a, sections, record, record_title):
         if "star" in request.form:
             cols["star"] = 1 if request.form.get("star") == "1" else 0
         if "grp" in request.form:
-            cols["grp"] = " ".join(request.form.get("grp", "").split())[:60]
+            cols["grp"] = " ".join(request.form.get("grp", "").split())[:75]
         if cols:
             save(sec, rid, **cols)
         m = mine(sec, rid)
@@ -138,7 +138,7 @@ def install(a, sections, record, record_title):
         """«Сообщить Мастеру об ошибке»: вопрос в «На решение» (rulings, вид ref) и строка в лог — только Мастеру."""
         sec, rid = request.form.get("sec", ""), request.form.get("rid", "")
         meta, rec, title = target(sec, rid)
-        text = " ".join((request.form.get("text") or "").split())[:400]
+        text = " ".join((request.form.get("text") or "").split())[:500]
         fetchy = request.headers.get("X-Requested-With") == "fetch"
         back = url_for("ref_section", sec=sec, rid=rid)
         camp = a.preferred_campaign()

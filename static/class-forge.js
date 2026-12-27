@@ -174,7 +174,7 @@
         box.append(h('span', {class: 'forge-step'}, h('span', {text: 'с'}),
           h('input', {type: 'number', class: 'hb-num', min: 1, max: 20, value: row[0], 'aria-label': 'С какого уровня', oninput: function (e) { row[0] = Number(e.target.value) || 1; touch(); }}),
           h('span', {text: 'ур.'}),
-          h('input', {type: num ? 'number' : 'text', class: 'forge-step-v', value: row[1], placeholder: ph, 'aria-label': 'Значение с этого уровня', oninput: function (e) { row[1] = num ? Number(e.target.value) : e.target.value; touch(); }}),
+          h('input', {type: num ? 'number' : 'text', class: 'forge-step-v', maxlength: num ? null : 40, value: row[1], placeholder: ph, 'aria-label': 'Значение с этого уровня', oninput: function (e) { row[1] = num ? Number(e.target.value) : e.target.value; touch(); }}),
           h('button', {type: 'button', class: 'chip-x', 'aria-label': 'Убрать ступень', onclick: function () { obj[k].by.splice(i, 1); touch(); draw(); }}, '×')));
       });
       box.append(h('button', {type: 'button', class: 'btn btn-ghost btn-small', onclick: function () {
@@ -624,7 +624,7 @@
     O.classes.forEach(function (c) { if (!c.own) c.subs.forEach(function (s) { var id = c.id + '/' + s[0]; names[id] = s[1]; items.push({v: s[1], h: c.name, id: id}); }); });
     var lv = {v: String(st.sub_level)}, asi = {v: st.asi.map(String)};
     return card('Подклассы и уровни', [grid(field('Как называется подкласс', text(st, 'sub_label', {max: 60}), {two: true}), field('Выбирают на уровне', sel(lv, 'v', LEVELS, function (v) { st.sub_level = Number(v); }))),
-      BOOK ? null : field('Подойдут книжные подклассы', tokens(st, 'borrow', 'forge-subs', function () { return items; }, {name: function (v) { return names[v] || v; }, aria: 'Книжный подкласс'})),
+      BOOK ? null : field('Подойдут книжные подклассы', tokens(st, 'borrow', 'forge-subs', function () { return items; }, {name: function (v) { return names[v] || v; }, aria: 'Книжный подкласс'}), {f: 'borrow'}),
       field('Увеличение характеристик на уровнях', chips(asi, 'v', LEVELS, 'Уровни увеличения характеристик', function () { st.asi = asi.v.map(Number); }), {group: true})], {side: cardBack(['sub_label', 'sub_level', 'asi'])});
   }
   function mcCard() {
@@ -695,7 +695,7 @@
   }
   function pasteDialog() {
     var src = {v: ''}, out = h('div', {class: 'forge-pick'}), found = null, skip = {}, again = h('button', {type: 'button', class: 'btn btn-ghost', hidden: true, onclick: function () { found = null; skip = {}; step(); }}, 'Изменить текст');
-    var ta = h('textarea', {id: nid(), rows: 9, placeholder: 'Скопируйте описание класса или подкласса целиком, с заголовками умений.', oninput: function (e) { src.v = e.target.value; go.disabled = !src.v.trim(); found = null; go.textContent = 'Разобрать'; out.replaceChildren(); }});
+    var ta = h('textarea', {id: nid(), rows: 9, maxlength: 60000, placeholder: 'Скопируйте описание класса или подкласса целиком, с заголовками умений.', oninput: function (e) { src.v = e.target.value; go.disabled = !src.v.trim(); found = null; go.textContent = 'Разобрать'; out.replaceChildren(); }});
     var go = h('button', {type: 'button', class: 'btn', disabled: true, onclick: function () {
       if (!found) {
         go.setAttribute('aria-busy', 'true');

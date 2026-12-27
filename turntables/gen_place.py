@@ -295,7 +295,7 @@ def install(a, K):
         f, db = request.form, a.get_db()
         p = params(f)
         back = redirect(url_for("gen_place", cid=cid, pick=p["pick"], **p["args"]) if p["pick"] else url_for("gen_place", cid=cid, **p["args"]))
-        name = K.line(f, "name", 80)
+        name = K.line(f, "name", 100)
         kind_name, category, mark = KIND[p["kind"]]
         if not name:
             flash("Впишите название — пустое не сохраняем.", "error")

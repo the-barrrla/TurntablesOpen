@@ -391,8 +391,9 @@
 /* ---------- окно НПС: быстрый и полный режим, «Так увидят игроки», отношение чипами ---------- */
 .cw2.npc-win.is-quick .npc-full { display: none; }
 .cw2.npc-win:not(.is-quick) .npc-quick-only { display: none; }
-.cw2 .npc-hero { display: flex; gap: 1em; align-items: flex-start; }
-.cw2 .npc-hero .portrait-pick { flex: none; width: auto; height: auto; margin: 0; }
+.cw2 .npc-hero.cw-hero { display: flex; flex-direction: row; gap: 1.2em; align-items: flex-start; }
+.cw2 .npc-hero > .cw-avatar { align-self: flex-start; }
+@media (min-width: 521px) { .cw2 .npc-hero.cw-hero .portrait-pick { width: 11rem; height: 11rem; } }
 .cw2 .npc-hero-f { flex: 1; min-width: 0; display: grid; gap: .3em; }
 .cw2 .npc-att { display: grid; gap: .4em; margin-top: .8em; }
 .cw2 .npc-att-chips { display: flex; flex-wrap: wrap; gap: .4em; }
@@ -418,10 +419,13 @@
 .cw2 .np-portrait { grid-template-columns: auto minmax(0, 1fr) auto; }
 .cw2 .np-img { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; overflow: hidden; background: var(--bg2); color: var(--muted); }
 .cw2 .np-img img { width: 100%; height: 100%; object-fit: cover; }
+.cw2 .np-img:has(> [class*="pm-"]) { width: 3.6rem; height: 3.6rem; border-radius: 0; overflow: visible; background: none; }
+.cw2 .np-img > [class*="pm-"] { -webkit-mask: var(--pmask) center / 100% 100% no-repeat; mask: var(--pmask) center / 100% 100% no-repeat; }
 .cw2 .np-row[aria-pressed="false"] .np-img { opacity: .5; filter: grayscale(1); }
 .cw2 .np-all { margin: 0; }
 @media (pointer: coarse) { .cw2 .np-row { min-height: var(--touch); } }
-@media (max-width: 520px) { .cw2 .npc-hero { flex-direction: column; align-items: center; } .cw2 .npc-hero-f { width: 100%; } }
+@media (max-width: 520px) { .cw2 .npc-hero.cw-hero { flex-direction: column; align-items: center; } .cw2 .npc-hero > .cw-avatar { align-self: center; } .cw2 .npc-hero-f { width: 100%; }
+  .cw2 .cw-hero .portrait-pick:has(> img) { width: 13rem; height: 13rem; } }
 /* на телефоне превью «Так увидят игроки» — под формой, а не над ней */
 @media (max-width: 1000px) { .cw2.npc-win .cw-layout { display: flex; flex-direction: column; align-items: stretch; gap: 1em; } .cw2.npc-win .cw-side > .cw-sheet { order: 2; margin: 0; } }
 

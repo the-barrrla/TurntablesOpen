@@ -251,7 +251,7 @@ ok(said == ["Заклинания (волшебник): убрано Свет", 
 # ---------- выключатель и черновик ----------
 x("UPDATE campaigns SET rulings_mode = 'a:a:free' WHERE id = ?", (cid,))
 edit(hp_max="77")
-ok(data()["hp_max"] == "77" and not asked() and "Редактировать" in page(pl, f"/character/{hero}"), "«Игрок правит сам» — как раньше, сразу")
+ok(data()["hp_max"] == "77" and not asked() and "</svg> Изменить</a>" in page(pl, f"/character/{hero}"), "«Игрок правит сам» — как раньше, сразу")
 x("UPDATE campaigns SET rulings_mode = '' WHERE id = ?", (cid,))
 ok('name="hero_lock"' in page(gm, f"/campaign/{cid}/edit"), "выключатель есть в настройках кампании")
 x("UPDATE characters SET approval = 'draft' WHERE id = ?", (hero,))

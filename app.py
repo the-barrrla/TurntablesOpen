@@ -25,10 +25,11 @@ import xml.etree.ElementTree as etree
 from markdown.extensions.toc import slugify_unicode
 from markdown.inlinepatterns import InlineProcessor, SimpleTagInlineProcessor
 from markdown.util import AtomicString
-from flask import (Flask, abort, after_this_request, flash, g, has_request_context, redirect, render_template, request,
+from flask import (Flask, Request, abort, after_this_request, flash, g, has_request_context, redirect, render_template, request,
                    jsonify, send_file, send_from_directory, session, url_for)
 from markupsafe import Markup, escape
 from werkzeug.datastructures import MultiDict
+from werkzeug.formparser import FormDataParser
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
@@ -38,6 +39,7 @@ from turntables import md_budget    # предел времени на разб�
 from turntables import bestiary
 from turntables import dragon_templates   # шаблоны драколича и теневого дракона: кнопка у дракона в бестиарии
 from turntables import md_images    # картинка из текста человека: свой адрес — только файл
+from turntables import pic_safe     # присланная картинка: холст проверяется до разбора
 from turntables import site_addr    # адрес сайта для ТВ и телефонов: вместо 127.0.0.1 — адрес компьютера в сети
 from turntables import spell_adds as combat_spell_adds    # что держат концентрацией и каким кругом
 from turntables import spell_effects    # заклинания, которые сайт применяет сам (окно «Действие», начало хода)
@@ -248,7 +250,20 @@ def _load_secret_key():
     return key
 
 
+class FormParser(FormDataParser):
+    """Перевод строки в поле — один знак и в браузере, и здесь. Форма присылает его двумя (\\r\\n), и текст ровно в предел поля
+    терял на сервере хвост: по знаку за каждую строку."""
+    def parse(self, stream, mimetype, content_length, options=None):
+        stream, form, files = super().parse(stream, mimetype, content_length, options)
+        return stream, self.cls([(k, v.replace("\r\n", "\n")) for k, v in form.items(multi=True)]), files
+
+
+class SiteRequest(Request):
+    form_data_parser_class = FormParser
+
+
 app = Flask(__name__)
+app.request_class = SiteRequest
 app.config.update(
     SECRET_KEY=_load_secret_key(),
     MAX_CONTENT_LENGTH=160 * 1024 * 1024,     # раздаточные видео; у остальных загрузок — свои пределы
@@ -926,6 +941,8 @@ def migrate(db):
     npc = cols("npcs")
     if "portrait_crop" not in npc:
         db.execute("ALTER TABLE npcs ADD COLUMN portrait_crop TEXT NOT NULL DEFAULT ''")
+    if "portrait_mask" not in npc:      # форма края портрета, как у героя (-1 — клякса по номеру НПС)
+        db.execute("ALTER TABLE npcs ADD COLUMN portrait_mask INTEGER NOT NULL DEFAULT -1")
     if "companion" not in npc:
         db.execute("ALTER TABLE npcs ADD COLUMN companion INTEGER NOT NULL DEFAULT 0")
         db.execute("ALTER TABLE npcs ADD COLUMN in_scene INTEGER NOT NULL DEFAULT 0")
@@ -2489,15 +2506,42 @@ def article_aliases(content):
     return [a for a in dict.fromkeys(out) if a]
 
 
-def render_content(content):
+# Знаков разметки под вставки таблиц и баз на одной странице; дальше вставка остаётся ссылкой. Статьи вики пишет Мастер,
+# остальные тексты (журнал, предыстория) — и игроки, и на странице их много: им места меньше. На сто тысяч ячеек
+# браузер тратит около десяти секунд, поэтому предел текстов — про секунду-две, а не про мегабайты.
+EMBED_ROOM = {"article": 2_000_000, "text": 150_000}
+EMBED_CUT = "не раскрыто: вставок на странице слишком много"
+
+
+def embed_kind():
+    """Чей счёт у вставок сейчас: «article» — статья вики (и страница самой базы), «text» — остальные тексты."""
+    return g.get("embed_kind") or "article"
+
+
+def embed_room(spent=0):
+    """Сколько места осталось на странице под вставки таблиц и баз (![[Таблица]], ![[Имя.base]], блок ```base).
+    Вставка в шесть знаков разворачивается в сотни строк, разметка у всех текстов сайта одна, а текстов на странице
+    много (записи и заметки журнала, предыстория героя): без общего предела страница вырастала до десятков мегабайт.
+    spent — сколько заняла очередная вставка."""
+    room = g.setdefault("embed_room", dict(EMBED_ROOM))
+    room[embed_kind()] -= spent
+    return room[embed_kind()]
+
+
+def render_content(content, article=False):
     """HTML текста: статьи, записи журнала, предыстории, заметки Мастера. Что бы ни было в тексте, страница с ним
-    открывается: текст, который не удалось показать, выводится как есть — без разметки и, у игрока, без тайного."""
+    открывается: текст, который не удалось показать, выводится как есть — без разметки и, у игрока, без тайного.
+    article — это статья вики: её вставкам таблиц и баз на странице отведено больше места (EMBED_ROOM)."""
+    outer = g.get("embed_kind")                        # текст внутри текста (тайный блок) — на счету внешнего
+    g.embed_kind = outer or ("article" if article else "text")
     try:
         return _render_md(content)
     except Exception as e:                             # ошибка в правиле показа; глубокая вложенность вне разбора разметки
         app.logger.warning("Текст показан без разметки: %s: %s", type(e).__name__, str(e)[:200])
         admin = is_admin() and not g.get("as_player")
         return Markup(md_budget.plain(str(content or "") if admin else player_text(str(content or ""))))
+    finally:
+        g.embed_kind = outer
 
 
 def _sub_part(parts, m, pick=lambda part: part):
@@ -2535,19 +2579,37 @@ def _render_md(content):
         return f"GMSECRETPH{len(secret_parts) - 1}X"
 
     sheet_parts = []
+    cut = []               # вставки, которым на странице не хватило места (embed_room): остались ссылками
+
+    def folded(block=False):
+        """Пояснение у первой нераскрытой вставки текста — метка, на место которой оно встанет; у следующих — ничего."""
+        cut.append(1)
+        if len(cut) > 1:
+            return ""
+        sheet_parts.append((f'<p class="muted small embed-cut">{icon("u-grid")} Базы {EMBED_CUT}.</p>' if block else
+                            f'<span class="muted small embed-cut"> — {EMBED_CUT}</span>',))
+        return f"\n\nSHEETPH{len(sheet_parts) - 1}X\n\n" if block else f"SHEETPH{len(sheet_parts) - 1}X"
 
     def embed(m):          # ![[картинка.png]], ![[карта.pdf#page=3]], ![[тема.mp3]]; ![[Таблица#Лист|A1:C5]] — кусок таблицы
         name, _, frag = m.group(1).strip().split("/")[-1].partition("#")
         ext = name.rsplit(".", 1)[-1].lower()
         if ext == "base":                              # ![[Книги.base]], ![[Книги.base#Вид]] — база (turntables/bases.py)
-            sheet_parts.append((bases.embed_html(" ".join(name.split()), frag.strip(), known, admin),))
+            name = " ".join(name.split())
+            if embed_room() <= 0 and bases.embed_target(name, known, admin):
+                return f"[[{name}]]{folded()}"
+            sheet_parts.append((bases.embed_html(name, frag.strip(), known, admin),))
+            embed_room(len(sheet_parts[-1][0]))
             return f"\n\nSHEETPH{len(sheet_parts) - 1}X\n\n"
         if (ext in ALLOWED_IMAGE_EXT or ext in MEDIA_EXT) and os.path.isfile(os.path.join(UPLOAD_DIR, secure_filename(name))):
             page = "#" + frag if ext == "pdf" and re.fullmatch(r"page=\d{1,5}", frag) else ""
             return f"![{name.rsplit('.', 1)[0]}]({url_for('uploaded', name=secure_filename(name))}{page})"
-        got = sheets.embed_html(m.group(1).strip().split("/")[-1], m.group(2) or "", known, admin)
+        target = m.group(1).strip().split("/")[-1]
+        if embed_room() <= 0 and sheets.embed_target(target, known, admin):
+            return f"[[{m.group(1).split('#')[0].strip()}]]{folded()}"
+        got = sheets.embed_html(target, m.group(2) or "", known, admin)
         if got:
             sheet_parts.append(got)
+            embed_room(len(got[0]))
             return f"SHEETPH{len(sheet_parts) - 1}X"
         return f"[[{m.group(1).split('#')[0].strip()}]]"
 
@@ -2556,7 +2618,10 @@ def _render_md(content):
     content = EMBED_RE.sub(embed, content)
 
     def base_block(m):                                 # ```base … ``` — база прямо в статье
+        if embed_room() <= 0:                          # места на странице нет: блок остаётся текстом
+            return m.group(0) + folded(block=True)
         sheet_parts.append((bases.block_html(m.group(2), admin),))
+        embed_room(len(sheet_parts[-1][0]))
         return f"\n\nSHEETPH{len(sheet_parts) - 1}X\n\n"
     if "base" in content:
         content = bases.BLOCK_RE.sub(base_block, content)
@@ -2791,7 +2856,7 @@ def wiki_home():
     home = get_article("Главная")
     return render_template("wiki_home.html", recent=recent, total=total,
                            categories=category_tree(),
-                           home_html=render_content(home["content"]) if home and not special(home["kind"]) else None)
+                           home_html=render_content(home["content"], article=True) if home and not special(home["kind"]) else None)
 
 
 @app.route("/articles")
@@ -2840,7 +2905,7 @@ def article(title):
         "SELECT a.title, a.is_secret FROM links l JOIN articles a ON a.id = l.from_id"
         " WHERE l.to_key = ?" + visible_filter() + " ORDER BY a.title",
         (art["title_key"],)).fetchall()
-    return render_template("article.html", art=art, html=render_content(art["content"]),
+    return render_template("article.html", art=art, html=render_content(art["content"], article=True),
                            backlinks=backlinks, as_player=g.as_player, secret_blocks=has_secret_blocks(art["content"]))
 
 
@@ -2917,7 +2982,7 @@ def edit(title):
             "category": " ".join(request.form.get("category", "").split()),
             "content": request.form.get("content", "").replace("\r\n", "\n"),
             "is_secret": int(bool(request.form.get("is_secret")) and is_admin()),
-            "comment": request.form.get("comment", "").strip()[:200],
+            "comment": request.form.get("comment", "").strip()[:240],
         }
         if art is not None and not is_admin():
             form["is_secret"] = art["is_secret"]
@@ -2932,7 +2997,7 @@ def edit(title):
             if clash and (art is None or clash["id"] != art["id"]):
                 error = "Статья с таким названием уже существует."
         if request.form.get("action") == "preview":
-            preview = render_content(form["content"])
+            preview = render_content(form["content"], article=True)
         elif error:
             flash(error, "error")
         else:
@@ -3022,7 +3087,7 @@ def revision(rev_id):
         return redirect(url_for("article", title=art["title"]))
     if special(rev["art_kind"]):
         return special(rev["art_kind"]).revision_page(rev)
-    return render_template("revision.html", rev=rev, html=render_content(rev["content"]))
+    return render_template("revision.html", rev=rev, html=render_content(rev["content"], article=True))
 
 
 @app.route("/search")
@@ -3649,7 +3714,7 @@ def campaign_edit(cid):
     shown = rules_of(c if c else {})
     if request.method == "POST":
         f = request.form
-        name = " ".join(f.get("name", "").split())[:120]
+        name = " ".join(f.get("name", "").split())[:150]
         status = "finished" if f.get("status") == "finished" else "current"
         number = int_field("number", 1, 0, 999)
         summary = f.get("summary", "").replace(chr(13) + chr(10), chr(10))
@@ -3820,7 +3885,7 @@ def session_date_iso(v):
 
 def session_date_out(v):
     """Дата из формы — в привычном виде «12.10.2026» (свободный текст остаётся как есть)."""
-    v = (v or "").strip()[:40]
+    v = (v or "").strip()[:50]
     try:
         return datetime.strptime(v, "%Y-%m-%d").strftime("%d.%m.%Y")
     except ValueError:
@@ -3909,7 +3974,7 @@ def session_edit(cid, sid):
             flash("Сессия удалена" + (": " + ", ".join(done) if done else "") + ".", "ok")
             return redirect(url_for("index"))
         number = int_field("number", 1, 0, 9999)
-        vals = {"title": request.form.get("title", "").strip()[:200],
+        vals = {"title": request.form.get("title", "").strip()[:240],
                 "date": session_date_out(request.form.get("date", "")),
                 "recap": request.form.get("recap", "").replace("\r\n", "\n"),
                 "npcs": request.form.get("npcs", "").replace("\r\n", "\n")}
@@ -3948,14 +4013,14 @@ def session_edit(cid, sid):
 # Персонажи
 # --------------------------------------------------------------------------
 _STR_LIMITS = {
-    "age": 40, "race": 40, "subrace": 40, "class": 40, "subclass": 40, "background": 40,
+    "age": 50, "race": 50, "subrace": 50, "class": 50, "subclass": 50, "background": 50,
     "alignment": 10, "ability_method": 20, "ac": 20, "hp_max": 6,
-    "languages": 2000, "proficiencies": 2000, "equipment": 5000, "spells": 5000,
-    "features": 8000, "notes": 8000, "backstory": 30000,
+    "languages": 2400, "proficiencies": 2400, "equipment": 6000, "spells": 6000,
+    "features": 10000, "notes": 10000, "backstory": 30000,
 }
-_APPEARANCE = {"gender": 40, "height": 40, "weight": 40, "eyes": 60, "hair": 60, "skin": 60,
-               "description": 3000}
-_PERSONALITY = {"traits": 2000, "ideals": 2000, "bonds": 2000, "flaws": 2000}
+_APPEARANCE = {"gender": 50, "height": 50, "weight": 50, "eyes": 75, "hair": 75, "skin": 75,
+               "description": 3600}
+_PERSONALITY = {"traits": 2400, "ideals": 2400, "bonds": 2400, "flaws": 2400}
 
 
 def clean_character_data(raw):
@@ -4195,7 +4260,7 @@ def render_portrait(cid, file, old_name, prefix="", crop=None):
             file.stream.seek(0)
             if size > PORTRAIT_MAX_BYTES:
                 return None, f"Картинка слишком большая: максимум {PORTRAIT_MAX_BYTES // (1024 * 1024)} МБ."
-            src = Image.open(file.stream)
+            src = pic_safe.open_image(file.stream, (2048, 2048))
         else:
             if not old_name:
                 return None, "Сначала загрузите портрет."
@@ -4218,6 +4283,8 @@ def render_portrait(cid, file, old_name, prefix="", crop=None):
         name = f"{prefix}{cid}-{secrets.token_hex(4)}.webp"
         img.save(os.path.join(PORTRAIT_DIR, name), "WEBP", quality=86)
         src.save(os.path.join(PORTRAIT_DIR, portrait_orig(name)), "WEBP", quality=88)
+    except pic_safe.TooBig as e:
+        return None, str(e)
     except Exception:
         return None, "Не удалось прочитать картинку. Подойдут JPG, PNG, WebP или GIF."
     return name, None
@@ -4390,7 +4457,7 @@ def character_approval(cid):
             notify_owner(ch, f"{ch['name']}: персонаж согласован, он создан!", url)
             flash("Персонаж согласован!", "celebrate")
         else:
-            note = " ".join((request.form.get("note") or "").split())[:400]
+            note = " ".join((request.form.get("note") or "").split())[:500]
             db.execute("UPDATE characters SET approval = 'rework', approval_note = ? WHERE id = ?", (note, cid))
             notify_owner(ch, f"{ch['name']}: вернули на переделку" + (f": {note}" if note else ""), url)
             flash("Персонаж возвращён на переделку.", "ok")
@@ -4480,11 +4547,13 @@ def character_draft_portrait():
     if size > PORTRAIT_MAX_BYTES:
         abort(413, f"Картинка слишком большая: максимум {PORTRAIT_MAX_BYTES // (1024 * 1024)} МБ.")
     try:
-        from PIL import Image, ImageOps
-        src = ImageOps.exif_transpose(Image.open(f.stream))
+        from PIL import ImageOps
+        src = ImageOps.exif_transpose(pic_safe.open_image(f.stream, (2048, 2048)))
         src = src.convert("RGBA" if "A" in src.getbands() or src.mode == "P" else "RGB")
         src.thumbnail((2048, 2048))
         src.save(path, "WEBP", quality=88)
+    except pic_safe.TooBig as e:
+        abort(413, str(e))
     except Exception:
         abort(400, "Не удалось прочитать картинку.")
     return jsonify(ok=True)
@@ -4505,7 +4574,7 @@ def character_draft_save():
         abort(400, "Черновик повреждён.")
     if not isinstance(payload, dict) or not isinstance(payload.get("st"), dict):
         abort(400, "Черновик повреждён.")
-    name = " ".join(str(payload.get("name") or "").split())[:80]
+    name = " ".join(str(payload.get("name") or "").split())[:100]
     ts = now()
     if not payload.get("portrait"):       # портрет убрали — файл больше не нужен
         drop_draft_portrait(current_user()["id"])
@@ -4677,7 +4746,7 @@ def character_edit(cid):
             errors = proficiencies.resolve(dict(data, proficiency_choices=raw.get("proficiency_choices")))["errors"]
             if errors:
                 abort(400, "; ".join(errors))
-        name = " ".join(request.form.get("name", "").split())[:80]
+        name = " ".join(request.form.get("name", "").split())[:100]
         if is_admin():
             owner_id = int_field("owner_id", 0, 0, 10**9) or None
             if owner_id and not any(u["id"] == owner_id for u in users):
@@ -5719,13 +5788,13 @@ def calendar_event(cid):
     if request.form.get("action") == "delete":
         db.execute("DELETE FROM calendar_events WHERE id = ? AND campaign_id = ?", (request.form.get("id", type=int), cid))
     else:
-        title = (request.form.get("title") or "").strip()[:80]
+        title = (request.form.get("title") or "").strip()[:100]
         day = request.form.get("day", type=int)
         if not title or day is None or day < 0:
             flash("Впишите, что за событие.", "error")
             return redirect(back)
         db.execute("INSERT INTO calendar_events (campaign_id, day, title, note, gm_only, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                   (cid, day, title, (request.form.get("note") or "").strip()[:500], 1 if request.form.get("gm_only") else 0, now()))
+                   (cid, day, title, (request.form.get("note") or "").strip()[:600], 1 if request.form.get("gm_only") else 0, now()))
     bump(cid)
     db.commit()
     return redirect(back)
@@ -5874,7 +5943,7 @@ def map_upload(cid):
     f = request.files.get("file")
     if not (f and f.filename):
         f = picked_session_file(request.form, cid, ("image",)) or f     # «Из файлов сессий» (session_prep.py)
-    title = (request.form.get("title") or "").strip()[:80] or "Карта"
+    title = (request.form.get("title") or "").strip()[:100] or "Карта"
     data, ext, err = picture_in(f)          # PSD, TIFF и BMP приходят уже картинкой для браузера (turntables/pic_import.py)
     if err:
         flash(err, "error")
@@ -5951,7 +6020,7 @@ def map_edit(mid):
     db = get_db()
     act = request.form.get("action")
     if act == "rename":
-        db.execute("UPDATE campaign_maps SET title = ? WHERE id = ?", ((request.form.get("title") or "").strip()[:80] or m["title"], mid))
+        db.execute("UPDATE campaign_maps SET title = ? WHERE id = ?", ((request.form.get("title") or "").strip()[:100] or m["title"], mid))
         if veil_map_form(m, request.form) and m["published"]:
             log_event(m["campaign_id"], f"🗺 Известно название карты: «{get_map(mid)['title']}»", kind="note")
     elif act == "publish":
@@ -5996,12 +6065,12 @@ def map_place(mid):
         if x is not None and y is not None:
             db.execute("UPDATE map_places SET x = ?, y = ? WHERE id = ? AND map_id = ?", (x, y, f.get("id", type=int), mid))
     else:
-        title = (f.get("title") or "").strip()[:80]
+        title = (f.get("title") or "").strip()[:100]
         kind = f.get("kind") if f.get("kind") in MAP_KINDS else "poi"
-        article = (f.get("article") or "").strip()[:200]
-        note = (f.get("note") or "").strip()[:500]
+        article = (f.get("article") or "").strip()[:240]
+        note = (f.get("note") or "").strip()[:600]
         hidden = 1 if f.get("hidden") else 0
-        secret = f["secret"].strip()[:1000] if "secret" in f else None          # тайна места — только для Мастера
+        secret = f["secret"].strip()[:1200] if "secret" in f else None          # тайна места — только для Мастера
         if not title:
             return {"ok": False, "error": "Впишите название места."}, 400
         if act == "edit":
@@ -6036,7 +6105,7 @@ def map_path(mid):
         x, y = _frac(f.get("x")), _frac(f.get("y"))
         if x is None or y is None:
             return {"ok": False, "error": "Не удалось определить место на карте."}, 400
-        label = (f.get("label") or "").strip()[:80]
+        label = (f.get("label") or "").strip()[:100]
         wt, trip, prev = c["world_time"], None, db.execute("SELECT * FROM map_path WHERE map_id = ? ORDER BY id DESC LIMIT 1", (mid,)).fetchone()
         if f.get("travel") == "1" and wt is not None:        # переход: часы мира идут до прибытия (turntables/travel.py)
             trip = travel_compute(m, c, f, x, y)
@@ -6056,6 +6125,8 @@ def map_path(mid):
             log_event(m["campaign_id"], "🗺 Отряд: " + (label or "в пути") + (f", {trip['text']}" if trip else ""), kind="note")
     bump(m["campaign_id"])
     db.commit()
+    if act == "clear" and request.headers.get("X-Requested-With") != "fetch":
+        return redirect(url_for("campaign_map", cid=m["campaign_id"], m=mid))          # обычная форма (скрипт карты не загрузился): обратно на карту, а не страница с данными
     return {"ok": True, "data": map_payload(m)}
 
 # ---------- Push «Ваш ход!»: сообщение на телефон, когда наступил ход героя, а игрок не смотрит на сайт ----------
@@ -6324,6 +6395,13 @@ class Snapshot:
         self._add(f"sheet:{cid}", dict(row) if row else None)
         return self
 
+    def xp(self, cid):
+        """Опыт героя — и только он: отмена раздачи опыта не трогает остальной лист, который игрок мог успеть поправить."""
+        row = get_db().execute("SELECT data FROM characters WHERE id = ?", (cid,)).fetchone()
+        if row:
+            self._add(f"xp:{cid}", json.loads(row["data"] or "{}").get("xp"))
+        return self
+
     def place(self, nid):
         """Где НПС: в сцене / в отряде — для отмены переключателя."""
         row = get_db().execute("SELECT companion, in_scene FROM npcs WHERE id = ?", (nid,)).fetchone()
@@ -6344,55 +6422,78 @@ class Snapshot:
 
 
 def restore_snapshot(raw):
+    """Возвращает строки к тому, что запомнил снимок. Часть, которой некуда вернуться (героя или НПС после действия
+    удалили), пропускается: остальное встаёт на место, а «Отменить» и удаление сессии с откатом не упираются в неё навсегда."""
     db = get_db()
+    if not db.in_transaction:
+        db.execute("BEGIN")                     # точки сохранения — внутри общей записи: иначе первая же снятая точка записала бы свою часть сразу
     for it in json.loads(raw or "[]"):
-        kind, _, key = it["k"].partition(":")
-        v = it["v"]
-        if kind in ("char", "npc"):
-            table, col = ("character_state", "character_id") if kind == "char" else ("npc_state", "npc_id")
-            if v is None:
-                db.execute(f"DELETE FROM {table} WHERE {col} = ?", (int(key),))
-            else:
-                db.execute(f"INSERT INTO {table} ({col}, data, updated_at) VALUES (?, ?, ?) ON CONFLICT({col}) "
-                           "DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at", (int(key), v, now()))
-        elif kind == "combat":
-            db.execute("DELETE FROM combats WHERE campaign_id = ?", (int(key),))
-            if v:
-                c = v["combat"]
-                db.execute(f"INSERT INTO combats ({', '.join(c)}) VALUES ({', '.join('?' * len(c))})", tuple(c.values()))
-                for r in v["rows"]:
-                    db.execute(f"INSERT INTO combatants ({', '.join(r)}) VALUES ({', '.join('?' * len(r))})", tuple(r.values()))
-        elif kind == "item":
-            db.execute("DELETE FROM items WHERE id = ?", (int(key),))
-            if v:
-                db.execute(f"INSERT INTO items ({', '.join(v)}) VALUES ({', '.join('?' * len(v))})", tuple(v.values()))
-        elif kind == "row":
-            table, _, rid = key.partition(":")
-            assert table in ("levelups", "items", "rests", "rest_dice", "loot", "item_prompts", "downtimes", "downtime_heroes", "journal_events") + affliction_tables
-            if not v:
-                db.execute(f"DELETE FROM {table} WHERE id = ?", (int(rid),))
-            elif db.execute(f"SELECT 1 FROM {table} WHERE id = ?", (int(rid),)).fetchone():          # строка на месте — правим: удаление унесло бы всё, что к ней привязано
-                db.execute(f"UPDATE {table} SET {', '.join(k + ' = ?' for k in v)} WHERE id = ?", (*v.values(), int(rid)))
-            else:
-                db.execute(f"INSERT INTO {table} ({', '.join(v)}) VALUES ({', '.join('?' * len(v))})", tuple(v.values()))
-        elif kind == "lootc":
-            db.execute("INSERT INTO loot_coins (campaign_id, data) VALUES (?, ?) ON CONFLICT(campaign_id)"
-                       " DO UPDATE SET data = excluded.data", (int(key), json.dumps(v or {})))
-        elif kind == "place" and v:
-            db.execute("UPDATE npcs SET companion = ?, in_scene = ? WHERE id = ?",
-                       (v["companion"], v["in_scene"], int(key)))
-        elif kind == "pal":
-            sidekicks.restore(db, key, v)
-        elif kind == "sheet" and v:
-            db.execute("UPDATE characters SET name = ?, data = ? WHERE id = ?", (v["name"], v["data"], int(key)))
-        elif kind == "wtime":
-            db.execute("UPDATE campaigns SET world_time = ? WHERE id = ?", (v, int(key)))
-        elif kind in ("bookpage", "bookshelf"):          # книги: состояние страницы, место на полке (turntables/books.py)
-            books_restore(kind, key, v)
-        elif kind == "brkw":          # преграда поля, по которой били (turntables/breakables.py)
-            break_restore(key, v)
-        elif kind == "life" and v in CHARACTER_STATUSES:
-            db.execute("UPDATE characters SET status = ? WHERE id = ?", (v, int(key)))
+        db.execute("SAVEPOINT snap_part")
+        try:
+            restore_part(db, it)
+        except sqlite3.IntegrityError:          # строка ссылается на то, чего больше нет
+            db.execute("ROLLBACK TO snap_part")
+        db.execute("RELEASE snap_part")
+
+
+def restore_part(db, it):
+    """Одна часть снимка (restore_snapshot)."""
+    kind, _, key = it["k"].partition(":")
+    v = it["v"]
+    if kind in ("char", "npc"):
+        table, col = ("character_state", "character_id") if kind == "char" else ("npc_state", "npc_id")
+        if v is None:
+            db.execute(f"DELETE FROM {table} WHERE {col} = ?", (int(key),))
+        else:
+            db.execute(f"INSERT INTO {table} ({col}, data, updated_at) VALUES (?, ?, ?) ON CONFLICT({col}) "
+                       "DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at", (int(key), v, now()))
+    elif kind == "combat":
+        db.execute("DELETE FROM combats WHERE campaign_id = ?", (int(key),))
+        if v:
+            c = v["combat"]
+            db.execute(f"INSERT INTO combats ({', '.join(c)}) VALUES ({', '.join('?' * len(c))})", tuple(c.values()))
+            for r in v["rows"]:
+                db.execute(f"INSERT INTO combatants ({', '.join(r)}) VALUES ({', '.join('?' * len(r))})", tuple(r.values()))
+    elif kind == "item":
+        db.execute("DELETE FROM items WHERE id = ?", (int(key),))
+        if v:
+            db.execute(f"INSERT INTO items ({', '.join(v)}) VALUES ({', '.join('?' * len(v))})", tuple(v.values()))
+    elif kind == "row":
+        table, _, rid = key.partition(":")
+        assert table in ("levelups", "items", "rests", "rest_dice", "loot", "item_prompts", "downtimes", "downtime_heroes", "journal_events",
+                         "xp_awards") + affliction_tables
+        if not v:
+            db.execute(f"DELETE FROM {table} WHERE id = ?", (int(rid),))
+        elif db.execute(f"SELECT 1 FROM {table} WHERE id = ?", (int(rid),)).fetchone():          # строка на месте — правим: удаление унесло бы всё, что к ней привязано
+            db.execute(f"UPDATE {table} SET {', '.join(k + ' = ?' for k in v)} WHERE id = ?", (*v.values(), int(rid)))
+        else:
+            db.execute(f"INSERT INTO {table} ({', '.join(v)}) VALUES ({', '.join('?' * len(v))})", tuple(v.values()))
+    elif kind == "lootc":
+        db.execute("INSERT INTO loot_coins (campaign_id, data) VALUES (?, ?) ON CONFLICT(campaign_id)"
+                   " DO UPDATE SET data = excluded.data", (int(key), json.dumps(v or {})))
+    elif kind == "place" and v:
+        db.execute("UPDATE npcs SET companion = ?, in_scene = ? WHERE id = ?",
+                   (v["companion"], v["in_scene"], int(key)))
+    elif kind == "pal":
+        sidekicks.restore(db, key, v)
+    elif kind == "sheet" and v:
+        db.execute("UPDATE characters SET name = ?, data = ? WHERE id = ?", (v["name"], v["data"], int(key)))
+    elif kind == "xp":          # опыт героя (Snapshot.xp): остальной лист остаётся как есть
+        row = db.execute("SELECT data FROM characters WHERE id = ?", (int(key),)).fetchone()
+        if row:
+            data = json.loads(row["data"] or "{}")
+            data.pop("xp", None)
+            if v is not None:
+                data["xp"] = v
+            db.execute("UPDATE characters SET data = ? WHERE id = ?", (json.dumps(data, ensure_ascii=False), int(key)))
+    elif kind == "wtime":
+        db.execute("UPDATE campaigns SET world_time = ? WHERE id = ?", (v, int(key)))
+    elif kind in ("bookpage", "bookshelf"):          # книги: состояние страницы, место на полке (turntables/books.py)
+        books_restore(kind, key, v)
+    elif kind == "brkw":          # преграда поля, по которой били (turntables/breakables.py)
+        break_restore(key, v)
+    elif kind == "life" and v in CHARACTER_STATUSES:
+        db.execute("UPDATE characters SET status = ? WHERE id = ?", (v, int(key)))
 
 
 def capture_like(raw):
@@ -6405,6 +6506,7 @@ def capture_like(raw):
         elif kind == "combat": snap.combat(int(key))
         elif kind == "item": snap.item(int(key))
         elif kind == "sheet": snap.data(int(key))
+        elif kind == "xp": snap.xp(int(key))
         elif kind == "place": snap.place(int(key))
         elif kind == "pal": snap.pal(int(key))
         elif kind == "row":
@@ -6448,7 +6550,7 @@ def log_event(cid, lines, kind="info", gm_only=False, undo=None, private_to=None
                 only = True
         cur = db.execute("INSERT INTO log_entries (campaign_id, session_number, ts, sort, kind, text, user_id, gm_only, undo,"
                          " private_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                         (cid, ses["number"] if ses else None, ts, sort, kind if i == 0 else "info", text[:600], uid,
+                         (cid, ses["number"] if ses else None, ts, sort, kind if i == 0 else "info", text[:750], uid,
                           int(only), undo if i == 0 else None, to))
         first = first or cur.lastrowid
     if undo and not gm_only:
@@ -6469,6 +6571,9 @@ def changed_characters(undo):
         elif kind == "sheet":
             row = db.execute("SELECT name, data FROM characters WHERE id = ?", (int(key),)).fetchone()
             chid = int(key) if (dict(row) if row else None) != v else None
+        elif kind == "xp":
+            row = db.execute("SELECT data FROM characters WHERE id = ?", (int(key),)).fetchone()
+            chid = int(key) if row and json.loads(row["data"] or "{}").get("xp") != v else None
         elif kind == "item":
             row = db.execute("SELECT * FROM items WHERE id = ?", (int(key),)).fetchone()
             cur = dict(row) if row else None
@@ -6713,6 +6818,8 @@ def tracker_view(ch=None, st=None, editable=False, notes=None, npc=None):
                            day=tracker.daily_view(st, r["key"]))
                       for i, r in enumerate(st["resources"]) if not boons.is_boon(r["key"]) or any(p[0] == r["key"] for p in ctx.presets)],          # дар ушёл — и счётчика нет
         "presets_missing": [p[1] for p in ctx.presets if p[0] not in have_keys],
+        # те же счётчики — окну «Действие»: заводятся при первой трате (tracker.counter_index), до неё запас полный
+        "presets_new": [{"idx": f"key:{p[0]}", "key": p[0], "name": p[1], "cur": dnd_data.filled(p), "max": p[2]} for p in ctx.presets if p[0] not in have_keys],
         "conc_choices": conc_choices(ch) if npc is None else [],
         "editable": editable, "notes": notes or [],
         "x_hp": explain.hp_now(explain.hp(ch["calc"], ch["data"], ch["calc"].get("feats") or []), ctx.hp_max, tracker.max_hp(dict(st, exhaustion=0), ctx),
@@ -6827,7 +6934,7 @@ def session_begin(cid, form):
     # Окно заполнено для одной сессии; если Мастер сменил номер на уже существующую — её название не трогаем.
     if row is None or form.get("chapter_for") == str(number):
         if "title" in form:
-            db.execute("UPDATE sessions SET title = ? WHERE id = ?", (form["title"].strip()[:200], sid))
+            db.execute("UPDATE sessions SET title = ? WHERE id = ?", (form["title"].strip()[:240], sid))
         chapter_save(sid, form)
     ses_row = db.execute("SELECT * FROM sessions WHERE id = ?", (sid,)).fetchone()
     # вступление из подготовки (заставка, хайлайт, песня) — если Мастер не выключил его в окне «Начать сессию»
@@ -6899,7 +7006,7 @@ def players_act_toggle(cid):
 @admin_required
 def log_note(cid):
     get_campaign(cid)
-    text = " ".join(request.form.get("text", "").split())[:500]
+    text = " ".join(request.form.get("text", "").split())[:600]
     if text:
         log_event(cid, "✎ " + text, kind="note", gm_only=bool(request.form.get("gm_only")))
         get_db().commit()
@@ -7031,7 +7138,7 @@ def log_insert(cid):
     get_campaign(cid)
     after = db.execute("SELECT * FROM log_entries WHERE id = ? AND campaign_id = ?",
                        (int_field("after", 0, 0, 10**9), cid)).fetchone()
-    text = " ".join(request.form.get("text", "").split())[:500]
+    text = " ".join(request.form.get("text", "").split())[:600]
     if after is None or not text:
         abort(400)
     nxt = db.execute("SELECT MIN(sort) FROM log_entries WHERE campaign_id = ? AND sort > ?", (cid, after["sort"])).fetchone()[0]
@@ -7863,7 +7970,7 @@ def actor_options(key, cid):
         "items": [i for i in medkit_show(items) if (i["kind"] in ("consumable", "ammo", "magic", "gear", "other") or i["data"].get("charges_max")) and i["qty"] > 0],     # и оружие с зарядами: посохи
         # вся сумка — окну «Действие»: и доспех, и инструменты, и рубин; оружие без зарядов — во вкладке «Атака»
         "bag": [i for i in medkit_show(items) if i["qty"] > 0 and (i["kind"] != "weapon" or i["data"].get("charges_max"))],
-        "resources": [r for r in tv["resources"] if r["cur"] > 0], "res_all": tv["resources"],
+        "resources": [r for r in tv["resources"] + tv["presets_new"] if r["cur"] > 0], "res_all": tv["resources"],
         "slots": [x for x in tv["slots"] if x["max"] - x["used"] > 0], "pact": tv["pact"],
         "spell_attack": dnd_data.innate_spell(ch["calc"]), "atk_minus": marks_mod.plain_mods(load_char_state(ch["id"]).get("marks"), "atk"),     # глазная гниль: −1 к атакам
         "abilities": char_abilities(ch), "conc_choices": conc_choices(ch, items),
@@ -7982,7 +8089,7 @@ def action(cid):
         except (TypeError, ValueError):
             return d
     kind = f.get("type", "other")
-    label = " ".join(f.get("desc", "").split())[:120]
+    label = " ".join(f.get("desc", "").split())[:150]
     feature_name = f.get('src_sel', '').removeprefix('src-feature=') if kind == 'feature' else ''
     feature_key = ac_effects.action_feature(feature_name, opts.get('abilities', [])) if f.get('src_sel', '').startswith('src-feature=') else ''
     ac_key = feature_key
@@ -8079,8 +8186,11 @@ def action(cid):
     rage_paid = False
     if raging and a_st["toggles"].get("rage"):
         problems.append("Ярость уже идёт, вторая не потрачена. Закончить её можно переключателем «Ярость» в броске атаки.")
-    if f.get("res_idx", "") != "" and (opts["is_pc"] or opts.get("pal")):
-        i, n = toi(f.get("res_idx"), -1), max(1, toi(f.get("res_n"), 1))
+    res_pick = f.get("res_idx", "")
+    if res_pick.startswith("key:") and (opts["is_pc"] or opts.get("pal")):        # счётчик класса, которого ещё нет в трекере: заводится сейчас
+        res_pick = str(max(-1, tracker.counter_index(a_st, a_ctx, res_pick[4:]))).replace("-1", "")
+    if res_pick != "" and (opts["is_pc"] or opts.get("pal")):
+        i, n = toi(res_pick, -1), max(1, toi(f.get("res_n"), 1))
         if 0 <= i < len(a_st["resources"]):
             r = a_st["resources"][i]
             if r["cur"] < n:
@@ -8097,7 +8207,7 @@ def action(cid):
     mech = mech_opt = None
     if kind == "feature" and opts["is_pc"]:       # облик или стойка подкласса
         found = subclass_mech.for_feature(opts["ch"]["calc"], feature_name)
-        res_i = toi(f.get("res_idx"), -1) if f.get("res_idx", "") != "" else None
+        res_i = toi(res_pick, -1) if res_pick != "" else None
         mech, mech_opt, m_problems, m_spends = subclass_mech.check(found, f, a_st, a_ctx, res_i)
         problems += m_problems
         spends += m_spends
@@ -8186,7 +8296,7 @@ def action(cid):
                                     gm_notes if a_gm else pub_notes)
         if kind == "spell" and (slot or way_lv) and (a_st["conc"] or {}).get("spell") == f.get("conc_spell"):          # круг ячейки: урон зоны на поле растёт с ним
             a_st["conc"]["lvl"] = int(slot) if slot.isdigit() else way_lv or (opts.get("pact") or {}).get("level") or 0
-    held = conc_holds.link(actor_key, a_st, src_spell) if f.get("conc") and (a_st["conc"] or {}).get("spell") == (f.get("conc_spell") or "").strip()[:80] \
+    held = conc_holds.link(actor_key, a_st, src_spell) if f.get("conc") and (a_st["conc"] or {}).get("spell") == (f.get("conc_spell") or "").strip()[:100] \
         else None          # состояние цели от этого заклинания держится, пока держится концентрация (turntables/conc_holds.py)
     # --- экономия действий ---
     econ_slot = f.get("econ", "action")
@@ -8521,7 +8631,7 @@ def action(cid):
         line += " → " + asked
     if cond in dnd_data.CONDITIONS_BY_ID:
         line += f"; {'при провале — ' if gs_text else ''}состояние: {dnd_data.CONDITIONS_BY_ID[cond]['name'].lower()}"
-    note = " ".join(f.get("note", "").split())[:200]
+    note = " ".join(f.get("note", "").split())[:240]
     if note:
         line += f" — {note}"
     if kind == "spell" and actor_key.split(":")[0] in ("en", "npc") and not opts.get("pal") and cb is not None and actor_key not in veils:      # враг колдует — «Контрзаклинание?»; спрятанного не видно, а прервать можно только того, кого видишь
@@ -8553,7 +8663,8 @@ def action(cid):
         log_event(cid, gm_notes, kind="info", gm_only=True)
     instead = {"grapple": "Захват", "shove": "Толчок", "disarm": "«Выбить оружие»"}.get(f.get("common")) if kind == "common" else None   # вместо одной из атак (1.17)
     told = f.getlist("target") if not instead else [f.get("ct_target")]      # состязание: кого, а не чем кончился прошлый бросок
-    remember_action(cid, actor_key, metamagic_plain(f, meta), instead.strip("«»") if instead else what, [names.get(p["key"], p["name"]) for p in parts if p["key"] in told])
+    remember_action(cid, actor_key, metamagic_plain(f, meta), instead.strip("«»") if instead else what, [names.get(p["key"], p["name"]) for p in parts if p["key"] in told],
+                    res_idx=res_pick)
     chain = chain_attack(cid, actor_key, econ_slot, opts) if (kind == "attack" or instead) and a_cb else None
     db.commit()
     if chain and chain[0] < chain[1]:        # действие «Атака» с несколькими атаками: окно не закрывается
@@ -8587,9 +8698,12 @@ def last_action_data(raw, names):
     return data
 
 
-def remember_action(cid, actor_key, form, what, target_names):
-    """Запоминает действие для кнопки «Как в прошлый раз» — всё, кроме выпавших чисел и заметки."""
+def remember_action(cid, actor_key, form, what, target_names, res_idx=None):
+    """Запоминает действие для кнопки «Как в прошлый раз» — всё, кроме выпавших чисел и заметки.
+    res_idx — номер потраченного счётчика в трекере: в форме вместо него мог быть ключ счётчика, которого тогда ещё не было."""
     data = {k: form.get(k) for k in REPEAT_FIELDS if form.get(k) not in (None, "")}
+    if res_idx and "res_idx" in data:
+        data["res_idx"] = res_idx
     data["target"] = form.getlist("target")
     label = what + (" → " + ", ".join(target_names) if target_names else "")
     get_db().execute("INSERT INTO last_actions (campaign_id, actor, label, data, updated_at) VALUES (?, ?, ?, ?, ?)"
@@ -8847,7 +8961,7 @@ def check_rolled(ch, chk):
         dice = f"к20: {d}"
     plus = max(-20, min(40, request.form.get("extra", type=int) or 0))      # чужие кубики, «Благословение»…
     total = d + chk["bonus_n"] + plus
-    extra = " ".join((request.form.get("note") or "").split())[:120]
+    extra = " ".join((request.form.get("note") or "").split())[:150]
     text = f"🎲 {ch['name']}: {chk['name']}{mode_txt} — {dice} {chk['bonus']}" + (f" {dnd_data.fmt_mod(plus)} (добавки)" if plus else "") + f" = {total}" + \
         (" (натуральная 20!)" if d == 20 else " (натуральная 1)" if d == 1 else "") + (f"; {extra}" if extra else "")
     return "", text, total
@@ -9909,7 +10023,7 @@ def levelup(lid):
             parts.append("компетентность: " + ", ".join(dnd_data.SKILLS_BY_ID[x]["name"] if x in dnd_data.SKILLS_BY_ID
                                                         else dnd_data.TOOL_EXPERTISE[x][1] for x in exp))
         for i, feat in enumerate(plan["text_choices"]):
-            txt = " ".join(f.get(f"choice_{i}", "").split())[:300]
+            txt = " ".join(f.get(f"choice_{i}", "").split())[:360]
             if txt:
                 choices_text.append(f"Ур. {plan['new']} — {feat[1]}: {txt}")
         if choices_text:
@@ -10017,6 +10131,8 @@ NPC_FIELDS = [
     ("appearance", "Внешность", "text"), ("personality", "Характер", "text"),
     ("description", "Что известно", "text"),
 ]
+NPC_TEXT_MAX = 30000            # длинные поля НПС и заметки Мастера; тот же предел стоит в самих полях (static/limits.js)
+app.jinja_env.globals["NPC_TEXT_MAX"] = NPC_TEXT_MAX
 NPC_REVEALABLE = ["portrait"] + [f[0] for f in NPC_FIELDS]
 NPC_ATTITUDES = ["Враждебно", "Недружелюбно", "Настороженно", "Нейтрально", "Безразлично",
                  "Дружелюбно", "Положительно", "Доверительно", "Преданно"]
@@ -10077,7 +10193,7 @@ def npc_info(row):
         "fields": fields, "f": by, "revealed": revealed,
         "name": row["name"] if (admin or own or "name" in revealed) else None, "pal": pal_brief(row, pal) if pal else None,
         "portrait": row["portrait"] if (admin or own or portrait_shown) else "",
-        "portrait_shown": portrait_shown, "gm_notes": data.get("gm_notes", "") if admin else "",
+        "portrait_shown": portrait_shown, "portrait_mask": row["portrait_mask"], "gm_notes": data.get("gm_notes", "") if admin else "",
     }
 
 
@@ -10346,7 +10462,7 @@ def combat_state(cid):
         elif r["kind"] == "npc":
             n = npcs.get(r["ref_id"])
             if n:
-                item.update(name=n["name"] or "???", portrait=n["portrait"], link=url_for("npc_view", nid=n["id"]))
+                item.update(name=n["name"] or "???", portrait=n["portrait"], mask=n["portrait_mask"], link=url_for("npc_view", nid=n["id"]))
             elif not admin:
                 item["name"] = "???"
         if r["kind"] == "enemy" and admin and r["monster"]:
@@ -10582,7 +10698,7 @@ def party_tab():
 @admin_required
 def party_description(cid):
     get_campaign(cid)
-    text = " ".join(request.form.get("description", "").split())[:200]
+    text = " ".join(request.form.get("description", "").split())[:240]
     db = get_db()
     db.execute("UPDATE campaigns SET party_description = ? WHERE id = ?", (text, cid))
     bump(cid)
@@ -10665,7 +10781,7 @@ def npc_form_fields(data, whole=False):
     was = data.get("attitude") or ""
     for key, _, kind in NPC_FIELDS:
         if key != "name" and (whole or key in request.form):
-            data[key] = request.form.get(key, "")[: (4000 if kind == "text" else 120)]
+            data[key] = request.form.get(key, "")[: (NPC_TEXT_MAX if kind == "text" else 150)]
     if (data.get("attitude") or "") != was:
         (data.get("attitudes") or {}).pop("all", None)
     return data
@@ -10678,7 +10794,7 @@ def npc_quick(nid):
     row = get_npc(nid)
     db = get_db()
     data = npc_form_fields(json.loads(row["data"] or "{}"))
-    name = " ".join(request.form.get("name", row["name"]).split())[:80] or row["name"]
+    name = " ".join(request.form.get("name", row["name"]).split())[:100] or row["name"]
     revealed = [k for k in NPC_REVEALABLE if request.form.get("show_" + k)]
     db.execute("UPDATE npcs SET name = ?, data = ?, revealed = ?, listed = ?, updated_at = ? WHERE id = ?",
                (name, json.dumps(data, ensure_ascii=False), json.dumps(revealed), int(bool(request.form.get("listed"))),
@@ -10911,7 +11027,7 @@ def handout_back(cid):
 def handout_new(cid):
     get_campaign(cid)
     f = request.form
-    title = " ".join(f.get("title", "").split())[:120]
+    title = " ".join(f.get("title", "").split())[:150]
     body = f.get("body", "").replace("\r\n", "\n")[:20000]
     up = request.files.get("file")
     if not (up and up.filename):
@@ -10925,7 +11041,7 @@ def handout_new(cid):
     elif not body.strip():
         flash("Добавьте файл или напишите текст.", "error")
         return handout_back(cid)
-    title = title or (os.path.splitext(up.filename)[0][:120] if up and up.filename else "Записка")
+    title = title or (os.path.splitext(up.filename)[0][:150] if up and up.filename else "Записка")
     ses = f.get("session_number", "")
     db = get_db()
     db.execute("INSERT INTO handouts (campaign_id, session_number, title, kind, file, body, replay, created_at)"
@@ -10961,7 +11077,7 @@ def handout_edit(hid):
         name, kind = new, k
     ses = f.get("session_number", "")
     db.execute("UPDATE handouts SET title = ?, body = ?, session_number = ?, replay = ?, file = ?, kind = ? WHERE id = ?",
-               (" ".join(f.get("title", "").split())[:120] or h["title"], f.get("body", "").replace("\r\n", "\n")[:20000],
+               (" ".join(f.get("title", "").split())[:150] or h["title"], f.get("body", "").replace("\r\n", "\n")[:20000],
                 int(ses) if ses.isdigit() else None, json.dumps(replay_from_form(f)), name, kind, hid))
     bump(h["campaign_id"])
     db.commit()
@@ -11100,7 +11216,7 @@ def handout_pins(hid):
     err = None
     if request.method == "POST":
         act, f = request.form.get("action"), request.form
-        text = (f.get("text") or "").strip()[:300]
+        text = (f.get("text") or "").strip()[:360]
         scope = "me" if f.get("scope") == "me" else "all"
         if act == "add":
             try:
@@ -11330,7 +11446,7 @@ def gm_rolls(cid):
                 return {"ok": False, "error": "Выберите хотя бы одну проверку и хотя бы одного героя или НПС."}, 400
             flash("Выберите хотя бы одну проверку и хотя бы одного героя или НПС.", "error")
             return redirect(url_for("gm_rolls", cid=cid))
-        note = " ".join(f.get("note", "").split())[:200]
+        note = " ".join(f.get("note", "").split())[:240]
         who = [ch["name"] for ch in chosen] + [n["name"] for n in chosen_npcs]
         vs = roll_vs_from_form(cid, f)      # «Скрытность отряда против…» (1.38): к Скрытности или к единственной проверке
         for kind_, ref_, label, dc, specs in plan:
@@ -11512,7 +11628,7 @@ def gm_messages(cid):
     if request.method == "POST":
         f = request.form
         style = f.get("style") if f.get("style") in MESSAGE_STYLE_IDS else "letter"
-        sign = {"gm": "Мастер", "none": ""}.get(f.get("sign_mode"), " ".join(f.get("sign", "").split())[:80])
+        sign = {"gm": "Мастер", "none": ""}.get(f.get("sign_mode"), " ".join(f.get("sign", "").split())[:100])
         own = faction_sign(cid, f)               # от лица фракции: turntables/faction_letters.py
         sign = sign if own is None else own
         try:
@@ -11522,7 +11638,7 @@ def gm_messages(cid):
         groups, bad = [], False
         for i in range(MESSAGE_GROUPS):
             to = [int(x) for x in f.getlist(f"to_{i}") if x.isdigit() and int(x) in pids]
-            body = f.get(f"body_{i}", "").strip()[:4000]
+            body = f.get(f"body_{i}", "").strip()[:5000]
             if to and body:
                 groups.append((sorted(set(to)), body))
             elif to or body:
@@ -11583,7 +11699,7 @@ def keep_message_item(mid, uid):
     data = {"notes": m["body"], "message_id": m["id"]}
     sort = (db.execute("SELECT MAX(sort) FROM items WHERE owner_kind = 'pc' AND owner_id = ?", (ch["id"],)).fetchone()[0] or 0) + 1
     return db.execute("INSERT INTO items (owner_kind, owner_id, name, kind, qty, weight, data, sort, created_at) VALUES ('pc', ?, ?, 'other', 1, 0, ?, ?, ?)",
-                      (ch["id"], name[:80], json.dumps(data, ensure_ascii=False), sort, now())).lastrowid
+                      (ch["id"], name[:100], json.dumps(data, ensure_ascii=False), sort, now())).lastrowid
 
 
 @app.route("/message/<int:mid>/read", methods=["POST"])
@@ -11762,7 +11878,7 @@ def journal_new(cid):
     if not can_see_campaign(cid):
         abort(403)
     f = request.form
-    title = " ".join(f.get("title", "").split())[:160]
+    title = " ".join(f.get("title", "").split())[:200]
     if not title:
         flash("Напишите, что это за задание или вопрос.", "error")
         return journal_back(cid)
@@ -11770,7 +11886,7 @@ def journal_new(cid):
     db = get_db()
     tid = db.execute("INSERT INTO journal_threads (campaign_id, kind, title, body, status, author_id, as_name, created_at,"
                      " updated_by, updated_at) VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)",
-                     (cid, kind, title, f.get("body", "").replace("\r\n", "\n")[:8000], current_user()["id"],
+                     (cid, kind, title, f.get("body", "").replace("\r\n", "\n")[:10000], current_user()["id"],
                       author_name(cid), now(), current_user()["id"], now())).lastrowid
     journal_event(cid, f"добавил {JK[kind][0].lower()} «{title}»", tid)
     notify_campaign(cid, f"🚩 Журнал отряда — {author_name(cid)}: {JK[kind][0].lower()} «{title}»", url_for("journal", cid=cid) + f"#t{tid}")
@@ -11786,10 +11902,10 @@ def journal_thread(tid):
     cid, f, db, admin = t["campaign_id"], request.form, get_db(), is_admin()
     action = f.get("action", "edit")
     if action == "edit":
-        title = " ".join(f.get("title", "").split())[:160] or t["title"]
+        title = " ".join(f.get("title", "").split())[:200] or t["title"]
         kind = f.get("kind") if f.get("kind") in JK else t["kind"]
         db.execute("UPDATE journal_threads SET title = ?, kind = ?, body = ?, updated_by = ?, updated_at = ? WHERE id = ?",
-                   (title, kind, f.get("body", "").replace("\r\n", "\n")[:8000], current_user()["id"], now(), tid))
+                   (title, kind, f.get("body", "").replace("\r\n", "\n")[:10000], current_user()["id"], now(), tid))
         journal_event(cid, f"изменил «{title}»", tid)
     elif action == "status" and f.get("status") in JS:
         db.execute("UPDATE journal_threads SET status = ?, updated_by = ?, updated_at = ? WHERE id = ?",
@@ -11833,7 +11949,7 @@ def journal_thread(tid):
 @login_required
 def journal_note_new(tid):
     t = get_thread(tid)
-    text = request.form.get("text", "").replace("\r\n", "\n").strip()[:4000]
+    text = request.form.get("text", "").replace("\r\n", "\n").strip()[:5000]
     if text:
         kind = request.form.get("kind") if request.form.get("kind") in JNK else "note"
         private = 0 if request.form.get("public") else 1          # по умолчанию — только автор и Мастер
@@ -11867,7 +11983,7 @@ def journal_note(nid):
         journal_event(cid, f"{'открыл всем' if n['private'] else 'скрыл'} запись в «{t['title']}»", t["id"],
                       private_to=None if n["private"] else n["author_id"])
     elif action == "edit":
-        text = f.get("text", "").replace("\r\n", "\n").strip()[:4000]
+        text = f.get("text", "").replace("\r\n", "\n").strip()[:5000]
         kind = f.get("kind") if f.get("kind") in JNK else n["kind"]
         if text:
             db.execute("UPDATE journal_notes SET text = ?, kind = ?, updated_by = ?, updated_at = ? WHERE id = ?",
@@ -11986,7 +12102,7 @@ def note_save():
     target = note_target(kind, int(tid))
     if target is None or (target[2] is not None and not can_see_campaign(target[2])):
         abort(403)
-    text = request.form.get("text", "").replace("\r\n", "\n")[:8000]
+    text = request.form.get("text", "").replace("\r\n", "\n")[:10000]
     get_db().execute("INSERT INTO notes (user_id, target_kind, target_id, text, updated_at) VALUES (?, ?, ?, ?, ?)"
                      " ON CONFLICT(user_id, target_kind, target_id) DO UPDATE SET text = excluded.text,"
                      " updated_at = excluded.updated_at", (current_user()["id"], kind, int(tid), text, now()))
@@ -12391,10 +12507,10 @@ def loot_rows_from_form(f):
         name, kind, qty, weight, data = inventory.clean_item(MultiDict(cat) if cat else own)
         if cat:     # своё количество, описание и магия поверх справочника; вес — если указан свой
             qty = inventory._int(g("qty"), qty, 1, 9999)
-            data["notes"] = (g("notes") or data.get("notes") or "")[:1000]
+            data["notes"] = (g("notes") or data.get("notes") or "")[:1200]
             if g("magic"):
                 data["magic"] = True
-        shown = " ".join((g("unid_name") or "").split())[:80]
+        shown = " ".join((g("unid_name") or "").split())[:100]
         if g("unid") or shown:           # неопознанный: видимое название, свойства — у Мастера
             data.update(unid=True, true_name=name, true_notes=data.get("notes", ""), true_srd=data.get("srd", ""), true_effect=data.get("effect", ""))
             data.update(notes="", srd="", effect="")
@@ -12669,9 +12785,9 @@ HELP = {
              "gm": "Скрытые статьи видны только вам.\n"
                    "Внутри статьи только вам видны куски в %%…%% и блоки > [!secret].\n"
                    "Статьи из Obsidian загружаются через «Импорт и публикация», доски (.canvas) — вместе с ними.\n"
-                   "Новую доску делает кнопка «+ Доска». Тайное в её карточках игроки тоже не видят.\n"
-                   "Таблицы Excel (.xlsx), CSV и таблицы Sheet Plus тоже приходят с импортом, а по одной — кнопкой «+ Таблица». "
-                   "Базы Obsidian (.base) — таблицы статей по их свойствам — тоже, а новую делает «+ База». "
+                   "Новую доску делает кнопка «Новая доска». Тайное в её карточках игроки тоже не видят.\n"
+                   "Таблицы Excel (.xlsx), CSV и таблицы Sheet Plus тоже приходят с импортом, а по одной — кнопкой «Новая таблица». "
+                   "Базы Obsidian (.base) — таблицы статей по их свойствам — тоже, а новую делает «Новая база». "
                    "Скрытые в Excel листы, строки и столбцы видите только вы. Кусок таблицы вставляют в статью так: ![[Цены#Лист1|A1:C5]]."},
     "publish": {"gm": "Загрузите папку или zip хранилища Obsidian: все статьи, доски и таблицы придут скрытыми.\n"
                       "Или один раз укажите папку хранилища: сайт сам заметит изменения и спросит, что взять.\n"
@@ -12781,7 +12897,7 @@ def chat_api():
     err = None
     open_id = request.values.get("chat", type=int)
     if request.method == "POST":
-        text = (request.form.get("text") or "").strip()[:1000]
+        text = (request.form.get("text") or "").strip()[:1200]
         act = request.form.get("action")
         if act in ("pin", "hide", "unhide"):
             target = request.form.get("chat", type=int)
@@ -12808,7 +12924,7 @@ def chat_api():
                 err = "Напишите сообщение."
             else:
                 members.add(uid)
-                title = " ".join((request.form.get("title") or "").split())[:60]
+                title = " ".join((request.form.get("title") or "").split())[:75]
                 open_id = None
                 if not title:      # тот же состав без названия — продолжаем старую переписку
                     for ch_ in db.execute("SELECT id FROM chats WHERE campaign_id = ? AND title = ''", (cid,)):
@@ -13065,7 +13181,7 @@ def session_rate(sid):
     mine = db.execute("SELECT * FROM session_ratings WHERE session_id = ? AND user_id = ?", (sid, uid)).fetchone()
     if request.method == "POST":
         mood = request.form.get("mood", type=int)
-        comment = (request.form.get("comment") or "").strip()[:500]
+        comment = (request.form.get("comment") or "").strip()[:600]
         if mood not in {m[0] for m in MOODS}:
             flash("Выберите, как прошла сессия.", "error")
         else:
@@ -13124,7 +13240,7 @@ def break_action(cid):
         if not 1 <= mins <= 180:
             error = "Перерыв может длиться от 1 до 180 минут."
         else:
-            note = " ".join(f.get("note", "").split())[:80]
+            note = " ".join(f.get("note", "").split())[:100]
             start, until = datetime.now(), datetime.now() + timedelta(minutes=mins)
             hold = 0
             cb = db.execute("SELECT * FROM combats WHERE campaign_id = ?", (cid,)).fetchone()
@@ -13550,8 +13666,8 @@ def add_enemy_group(db, combat_id, get, pos):
             return None
 
     mon = bestiary.get(get("enemy_ref") or "", db)
-    typed = " ".join((get("enemy_name") or "").split())[:60]
-    picked = " ".join((get("enemy_pick") or "").replace("★", "").split())[:60]
+    typed = " ".join((get("enemy_name") or "").split())[:75]
+    picked = " ".join((get("enemy_pick") or "").replace("★", "").split())[:75]
     if mon is None and (picked or typed):      # название без выбора из списка — ищем точное совпадение
         want = bestiary.fold(picked or typed)
         mon = next((bestiary.get(p["ref"], db) for p in bestiary.picker(db)
@@ -14162,12 +14278,12 @@ def npc_edit(nid):
     row = get_npc(nid) if nid else None
     campaigns = all_campaigns()
     if request.method == "POST":
-        name = " ".join(request.form.get("name", "").split())[:80]
+        name = " ".join(request.form.get("name", "").split())[:100]
         cid = int_field("campaign_id", 0, 0, 10**9)
         if not any(c["id"] == cid for c in campaigns):
             abort(400)
         data = npc_form_fields(json.loads(row["data"] or "{}") if row else {}, whole=True)
-        data["gm_notes"] = request.form.get("gm_notes", "")[:8000]
+        data["gm_notes"] = request.form.get("gm_notes", "")[:NPC_TEXT_MAX]
         revealed = [k for k in NPC_REVEALABLE if request.form.get("show_" + k)]
         listed = int(bool(request.form.get("listed")))
         place = request.form.get("place", "none")
@@ -14188,7 +14304,7 @@ def npc_edit(nid):
             bump(cid)
             db.commit()
             if request.form.get("portrait_delete") and row:
-                db.execute("UPDATE npcs SET portrait = '' WHERE id = ?", (new_id,))
+                db.execute("UPDATE npcs SET portrait = '', portrait_mask = -1 WHERE id = ?", (new_id,))
                 db.commit()
                 remove_portrait_file(row["portrait"])
             f = request.files.get("portrait")
@@ -14198,6 +14314,11 @@ def npc_edit(nid):
             else:
                 err = save_portrait(new_id, None, table="npcs", prefix="npc-", crop=crop) if crop and row and row["portrait"] \
                     and not request.form.get("portrait_delete") else None
+            pm = request.form.get("portrait_mask", "")
+            if not err and pm.isdecimal() and portrait_mask_ok(int(pm)):       # форма края — только вместе с портретом
+                db.execute("UPDATE npcs SET portrait_mask = ? WHERE id = ? AND portrait != ''", (int(pm), new_id))
+                bump(cid)
+                db.commit()
             flash(("НПС сохранён, но портрет не загружен: " + err) if err else "НПС сохранён.", "error" if err else "ok")
             return redirect(safe_next(request.args.get("next")) if request.args.get("next") else url_for("npc_view", nid=new_id))
         form = dict(data, name=name, campaign_id=cid, revealed=revealed, listed=listed, place=place,
@@ -14489,7 +14610,7 @@ def tv_companion(r):
     shown = "hp" in n["revealed"]         # хиты НПС — только если Мастер открыл поле «Хиты»
     who = ", ".join(v for v in (n["f"]["race"]["value"], n["f"]["occupation"]["value"]) if v)
     word = "напарник" if t["pal"] else "спутник"
-    return {"id": r["id"], "name": n["name"] or "???", "portrait": n["portrait"], "portrait_shown": True, "hp_shown": shown,
+    return {"id": r["id"], "name": n["name"] or "???", "portrait": n["portrait"], "portrait_shown": True, "portrait_mask": n["portrait_mask"], "hp_shown": shown,
             "sub": f"{who} · {word}" if who else word.capitalize(),
             "hp": t["hp"] if shown else None, "hp_max": t["hp_max"] if shown else None, "temp": t["temp"] if shown else 0,
             "pct": t["pct"] if shown else 100, "down": t["down"], "death": t["death"] if t["down"] else None, "status": "", "level": "",
@@ -14511,7 +14632,7 @@ def tv_combat(cid):
     rows = []
     for i, it in enumerate(cs["entries"]):
         vis = it["hp_visible"]
-        rows.append({"id": it["id"], "kind": it["kind"], "name": it["name"], "portrait": it["portrait"],
+        rows.append({"id": it["id"], "kind": it["kind"], "name": it["name"], "portrait": it["portrait"], "mask": it.get("mask", -1),
                      "char_id": it["char_id"], "initiative": it["initiative"], "current": bool(it.get("now")),
                      "hp_visible": vis, "hp": it["hp"] if vis else None, "hp_max": it["hp_max"] if vis else None,
                      "hp_pct": it.get("hp_pct"), "hp_word": it.get("hp_word", ""), "ac_pub": it.get("ac_pub"),
@@ -14574,7 +14695,7 @@ def tv_party(cid):
 
 def tv_article_html(content):
     """Статья для телевизора: ссылки вики — просто выделенный текст (на экране по ним не ходят)."""
-    html = str(render_content(content))
+    html = str(render_content(content, article=True))
     return Markup(re.sub(r'<a class="(wikilink[^"]*)" href="[^"]*">(.*?)</a>', r'<span class="\1">\2</span>', html))
 
 
@@ -14957,9 +15078,9 @@ def admin_art():
                 e["y"] = max(-250.0, min(250.0, float(request.form.get("y", 0))))
                 e["s"] = max(0.2, min(4.0, float(request.form.get("s", 1))))
             elif action == "upload":
-                from PIL import Image, ImageOps
+                from PIL import ImageOps
                 f = request.files.get("file")
-                img = ImageOps.exif_transpose(Image.open(f.stream))
+                img = ImageOps.exif_transpose(pic_safe.open_image(f.stream, (1600, 1600)))
                 img = img.convert("RGBA" if "A" in img.getbands() or img.mode == "P" else "RGB")
                 img.thumbnail((1600, 1600))
                 os.makedirs(ART_DIR, exist_ok=True)
@@ -14978,6 +15099,8 @@ def admin_art():
                     except OSError:
                         pass
                 data[kind].pop(key, None)
+        except pic_safe.TooBig as e:
+            return jsonify(error=str(e)), 400
         except Exception:
             return jsonify(error="Не удалось сохранить: нужна картинка JPG, PNG, WebP или GIF."), 400
         art_save(data)
@@ -15546,6 +15669,8 @@ from turntables import homebrew
 homebrew.install(sys.modules[__name__])       # своё и правки справочника: расы, предыстории, черты, вещи, языки — /ref/<раздел>/new, …/<id>/edit
 from turntables import class_forge
 class_forge.install(sys.modules[__name__])    # мастерская классов: свои классы и подклассы Мастера — /ref/forge; после homebrew, он пересобирает наборы вариантов
+from turntables import own_all
+own_all.install(sys.modules[__name__])        # своё Мастера: одни названия кнопок и форм
 from turntables import full_texts
 full_texts.install(sys.modules[__name__])     # полные тексты правил, поправленные карандашом: поверх справочника, после homebrew и own_spells
 from turntables import rule_nums

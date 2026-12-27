@@ -274,8 +274,8 @@
     key = key || 'traits';
     obj[key] = obj[key] || [];
     return rows(obj[key], function (t) {
-      return [field('Название', inp(t, 'name', {max: 100, ph: 'Например: Стайная тактика'})),
-              field('Текст', area(t, 'text', 3, {max: 4000}), {wide: true})];
+      return [field('Название', inp(t, 'name', {max: 120, ph: 'Например: Стайная тактика'})),
+              field('Текст', area(t, 'text', 3, {max: 5000}), {wide: true})];
     }, function () { return {name: '', text: ''}; }, 'Особенность', {removeText: 'Убрать особенность'});
   }
   function resBox(obj) {
@@ -286,7 +286,7 @@
     return rows(obj.res, function (r) {
       var mx = {v: String(r.max)};
       return [h('div', {class: 'hb-grid hb-grid-res'},
-        field('Название', inp(r, 'name', {max: 80, ph: 'Например: Оружие дыхания'}), {cls: 'hb-span2'}),
+        field('Название', inp(r, 'name', {max: 100, ph: 'Например: Оружие дыхания'}), {cls: 'hb-span2'}),
         field('Сколько раз', sel(mx, 'v', maxOpts, {after: function (v) { r.max = /^\d+$/.test(v) ? Number(v) : v; }})),
         field('Восстанавливается', sel(r, 'reset', O.resets)),
         field('С уровня', inp(r, 'lvl', {num: true, min: 1, max: 20, blank: 1, cls: 'hb-num'})))];
@@ -304,7 +304,7 @@
     return rows(obj.innate, function (r) {
       return [h('div', {class: 'hb-grid hb-grid-innate'},
         field('С уровня', inp(r, 'lvl', {num: true, min: 1, max: 20, blank: 1, cls: 'hb-num'})),
-        field('Заклинание', inp(r, 'spell', {max: 100, suggest: spellsList(), ph: 'Начните вводить название'}), {cls: 'hb-span3'}))];
+        field('Заклинание', inp(r, 'spell', {max: 120, suggest: spellsList(), ph: 'Начните вводить название'}), {cls: 'hb-span3'}))];
     }, function () { return {lvl: 1, spell: ''}; }, 'Заклинание', {removeText: 'Убрать заклинание'});
   }
   function resistBox(obj) { return chips(obj, 'resist', O.damage, {label: 'Сопротивление урону'}); }
@@ -326,7 +326,7 @@
       rows(g.choices, function (c) {
         return [h('div', {class: 'hb-grid hb-grid-choice'},
           field('Сколько выбрать', inp(c, 'n', {num: true, min: 1, max: 10, blank: 1, cls: 'hb-num'})),
-          field('Подпись в листе', inp(c, 'label', {max: 80, ph: 'Например: Дополнительный язык'}), {cls: 'hb-span3'})),
+          field('Подпись в листе', inp(c, 'label', {max: 100, ph: 'Например: Дополнительный язык'}), {cls: 'hb-span3'})),
           field('Варианты', tokens(c, 'pool', ['language', 'skill', 'tool', 'weapon', 'armor'], {groups: true,
             ph: '«любой язык» или название', label: 'Добавить вариант'}), {wide: true,
             help: 'Целая группа («любой язык», «любой музыкальный инструмент») или несколько названий.'}),
@@ -346,11 +346,11 @@
   var BUILD = {};
   BUILD.language = function () {
     return [card('Язык', [grid(
-      field('Название', inp(st, 'name', {max: 80, f: 'name'}), {f: 'name', cls: 'hb-span2'}),
+      field('Название', inp(st, 'name', {max: 100, f: 'name'}), {f: 'name', cls: 'hb-span2'}),
       field('Вид', sel(st, 'group', O.langGroups), {f: 'group', cls: 'hb-span2'}),
-      field('Кто говорит', inp(st, 'who', {max: 160, ph: 'пусто — расы, которые знают язык'}), {f: 'who', cls: 'hb-span2'}),
-      field('Письменность', inp(st, 'script', {max: 60, ph: 'например, эльфийская'}), {f: 'script', cls: 'hb-span2'})),
-      field('Описание', area(st, 'desc', 5, {max: 3000, ph: 'Где на нём говорят, на что похож'}), {f: 'desc', wide: true})])];
+      field('Кто говорит', inp(st, 'who', {max: 200, ph: 'пусто — расы, которые знают язык'}), {f: 'who', cls: 'hb-span2'}),
+      field('Письменность', inp(st, 'script', {max: 75, ph: 'например, эльфийская'}), {f: 'script', cls: 'hb-span2'})),
+      field('Описание', area(st, 'desc', 5, {max: 3600, ph: 'Где на нём говорят, на что похож'}), {f: 'desc', wide: true})])];
   };
   // ---------- магический предмет (turntables/magic_items.py, заготовки — magic_templates.py) ----------
   var baseName = {};
@@ -407,14 +407,14 @@
     pick = pick.filter(function (g) { return g.opts.length; });
     var noBase = (weap || arm) && !st.base;       // мушкет из книги: такого оружия в справочнике нет
     var top = card('Предмет', [grid(
-      field('Название', inp(st, 'name', {max: 80, f: 'name'}), {f: 'name', cls: 'hb-span2'}),
-      field('Английское название', inp(st, 'en', {max: 80}), {f: 'en', cls: 'hb-span2'}),
+      field('Название', inp(st, 'name', {max: 100, f: 'name'}), {f: 'name', cls: 'hb-span2'}),
+      field('Английское название', inp(st, 'en', {max: 100}), {f: 'en', cls: 'hb-span2'}),
       field('Тип', sel(st, 'mtype', O.mtypes, {after: function (v) { if (v !== 'weapon' && v !== 'armor' && v !== 'staff' || v === 'armor' !== baseIs('armor')) st.base = v === 'weapon' ? 'longsword' : v === 'armor' ? 'chain-mail' : v === 'staff' ? 'quarterstaff' : ''; again(); }}), {f: 'mtype'}),
       field('Редкость', sel(st, 'rarity', O.magicRarity), {f: 'rarity'}),
       based ? field('На чём сделан', sel(st, 'base', (weap || arm ? noBase ? [['', 'Как в книге']] : [] : [['', 'Ни на чём']]).concat(pick), {after: again}), {f: 'base',
         help: 'Урон, КД и свойства берутся у этой вещи.'}) : null,
       field('Вес, фунтов', inp(st, 'weight', {num: true, min: 0, step: 'any', blank: null, cls: 'hb-num', ph: based ? 'как у основы' : ''}), {f: 'weight'})),
-      field('Описание', area(st, 'desc', 5, {max: 4000}), {f: 'desc', wide: true, help: 'Полностью видно в справочнике; до 1000 знаков попадает и в инвентарь.'})]);
+      field('Описание', area(st, 'desc', 5, {max: 5000}), {f: 'desc', wide: true, help: 'Полностью видно в справочнике; до 1000 знаков попадает и в инвентарь.'})]);
 
     var nums = [], bw = st.base && baseIs('weapon'), ba = st.base && baseIs('armor');
     if (st.base) nums.push(grid(
@@ -425,7 +425,7 @@
         if (n) n.value = st.name;
         if (r && r.value !== st.rarity) { r.value = st.rarity; r.dispatchEvent(new Event('change', {bubbles: true})); }
       }}), {f: 'magic_bonus', help: ba ? 'К КД.' : 'К атаке и урону.'}),
-      bw && !baseIs('ammo') ? field('Ещё урон при попадании', inp(st, 'extra_damage', {max: 40, ph: '1к6 огонь'}), {f: 'extra_damage', cls: 'hb-span2'}) : null,
+      bw && !baseIs('ammo') ? field('Ещё урон при попадании', inp(st, 'extra_damage', {max: 50, ph: '1к6 огонь'}), {f: 'extra_damage', cls: 'hb-span2'}) : null,
       bw && !baseIs('ammo') ? field('Вид урона', sel(st, 'dtype', [['', 'Как у оружия']].concat(O.damage)), {f: 'dtype'}) : null));
     if (ba) nums.push(h('div', {class: 'hb-checks'}, h('div', {class: 'hb-checkrow'}, check(st, 'quiet', 'Без помехи к Скрытности и требования Силы'), rev('quiet'))));
     var when = field('Когда действует + к КД', sel(st, 'ac_condition', O.acWhen), {f: 'ac_condition', cls: 'hb-span2'});
@@ -437,7 +437,7 @@
       field('+ к Сл заклинаний', inp(st, 'spell_dc', {num: true, min: 0, max: 3, cls: 'hb-num', ph: 'нет', zb: true}), {f: 'spell_dc'}), when));
     whenOn();
     nums.push(field('Характеристики', abilBox(), {f: 'abil', wide: true, help: '19 — станет 19, если своя ниже. +2 — прибавка, но не выше 20.'}));
-    var by = field('Кто может настроиться', inp(st, 'attune_by', {max: 80, ph: 'любой; например: жрецом'}), {f: 'attune_by', wide: true});
+    var by = field('Кто может настроиться', inp(st, 'attune_by', {max: 100, ph: 'любой; например: жрецом'}), {f: 'attune_by', wide: true});
     by.hidden = !st.attune;
     var att = check(st, 'attune', 'Нужна настройка: числа действуют, только пока герой настроен');
     att.querySelector('input').addEventListener('change', function () { by.hidden = !st.attune; });
@@ -452,7 +452,7 @@
       u === 'damage' ? field('Вид урона', sel(st, 'use_dtype', [['', '—']].concat(O.damage)), {f: 'use_dtype'}) : null,
       field('Чем тратится', sel(st, 'action', O.actions), {f: 'action'})), live(useLine, 'hb-choice-sum'));
     else if (u === 'text') use.push(grid(
-      field('Что делает — коротко', inp(st, 'effect', {max: 120, ph: 'Например: заклинание «Полёт» на себя'}), {f: 'effect', cls: 'hb-span3'}),
+      field('Что делает — коротко', inp(st, 'effect', {max: 150, ph: 'Например: заклинание «Полёт» на себя'}), {f: 'effect', cls: 'hb-span3'}),
       field('Чем тратится', sel(st, 'action', O.actions), {f: 'action'})));
     var more = [field('На рассвете возвращается', inp(st, 'recharge', {max: 20, ph: 'не возвращаются'}), {f: 'recharge', cls: 'hb-span2'}),
       field('Когда', sel(st, 'recharge_when', O.rechargeWhen), {f: 'recharge_when'})];
@@ -470,14 +470,14 @@
     if (st.section === 'magic') return buildMagic();
     var sec = st.section, out = [];
     var main = [grid(
-      field('Название', inp(st, 'name', {max: 80, f: 'name'}), {f: 'name', cls: 'hb-span2'}),
-      field('Английское название', inp(st, 'en', {max: 80}), {f: 'en', cls: 'hb-span2'}),
-      field('Цена', inp(st, 'cost', {max: 40, ph: 'Например: 2 см'}), {f: 'cost'}),
+      field('Название', inp(st, 'name', {max: 100, f: 'name'}), {f: 'name', cls: 'hb-span2'}),
+      field('Английское название', inp(st, 'en', {max: 100}), {f: 'en', cls: 'hb-span2'}),
+      field('Цена', inp(st, 'cost', {max: 50, ph: 'Например: 2 см'}), {f: 'cost'}),
       field('Вес, фунтов', inp(st, 'weight', {num: true, min: 0, step: 'any', blank: null, cls: 'hb-num'}), {f: 'weight'}),
-      sec === 'gear' ? field('Вид', sel(st, 'kind', O.gearKinds, {after: function () { render(); }}), {f: 'kind', cls: 'hb-span2', help: 'Инструменты сразу появляются во владениях.'}) : null,
+      sec === 'gear' ? field('Вид', sel(st, 'kind', O.gearKinds, {after: function () { if (st.kind === 'tool' && !st.tool_group) st.tool_group = 'artisan'; render(); }}), {f: 'kind', cls: 'hb-span2', help: 'Инструменты сразу появляются во владениях.'}) : null,
       sec === 'gear' && st.kind === 'tool' ? field('Вид инструмента', sel(st, 'tool_group', O.toolGroups), {f: 'tool_group', cls: 'hb-span2',
         help: 'Музыкальный — подходит к выбору «музыкальный инструмент» у барда и предысторий.'}) : null),
-      field('Описание', area(st, 'desc', 4, {max: 4000}), {f: 'desc', wide: true,
+      field('Описание', area(st, 'desc', 4, {max: 5000}), {f: 'desc', wide: true,
         help: 'Всё, что сайт не посчитает сам: свет, запах, особые свойства. Его прочтут в справочнике и в инвентаре.'})];
     out.push(card(init.itemSec[sec] || 'Вещь', main));
     if (sec === 'weapons') {
@@ -487,7 +487,7 @@
         field('Урон', inp(st, 'damage', {max: 20, ph: '1к6'}), {f: 'damage'}),
         field('Вид урона', sel(st, 'dtype', [['', '—']].concat(O.damage)), {f: 'dtype'}),
         field('Двумя руками', inp(st, 'versatile', {max: 20, ph: '1к8'}), {f: 'versatile', help: 'Для универсального оружия.'}),
-        field('Дистанция, фт.', inp(st, 'range', {max: 30, ph: '20/60'}), {f: 'range'})),
+        field('Дистанция, фт.', inp(st, 'range', {max: 36, ph: '20/60'}), {f: 'range'})),
         field('Свойства', chips(st, 'props', O.props), {f: 'props', wide: true})], {}));
     } else if (sec === 'armor') {
       out.push(card('Защита', [grid(
@@ -525,7 +525,7 @@
           field('Чем тратится', sel(st, 'action', O.actions), {f: 'action'})), live(useLine, 'hb-choice-sum'));
       } else if (u === 'text') {
         kids.push(grid(
-          field('Что делает — коротко', inp(st, 'effect', {max: 160, ph: 'Например: светится 1 час'}), {f: 'effect', cls: 'hb-span3',
+          field('Что делает — коротко', inp(st, 'effect', {max: 200, ph: 'Например: светится 1 час'}), {f: 'effect', cls: 'hb-span3',
             help: 'Строка появится в инвентаре и в окне «Действие», но сайт её не посчитает.'}),
           field('Чем тратится', sel(st, 'action', O.actions), {f: 'action'})));
       }
@@ -549,7 +549,7 @@
       kids.push(grid(
         field('Магическое +', inp(st, 'magic_bonus', {num: true, min: 0, max: 3, cls: 'hb-num', ph: 'нет', zb: true}), {f: 'magic_bonus',
           help: sec === 'weapons' ? 'К атаке и урону.' : 'К КД.'}),
-        sec === 'weapons' ? field('Ещё урон при попадании', inp(st, 'extra_damage', {max: 40, ph: '1к6 огнём'}), {f: 'extra_damage', cls: 'hb-span2'}) : null));
+        sec === 'weapons' ? field('Ещё урон при попадании', inp(st, 'extra_damage', {max: 50, ph: '1к6 огнём'}), {f: 'extra_damage', cls: 'hb-span2'}) : null));
     }
     kids.push(h('div', {class: 'hb-checks'}, h('div', {class: 'hb-checkrow'},
       check(st, 'attune', 'Нужна настройка: прибавки действуют, только пока герой настроен на вещь'), rev('attune'))));
@@ -567,15 +567,15 @@
   BUILD.race = function () {
     var ac = st.asi_choice;
     var out = [card('Основное', [grid(
-      field('Название', inp(st, 'name', {max: 80}), {f: 'name', cls: 'hb-span2'}),
-      field('Размер', inp(st, 'size', {max: 80, suggest: sizeList()}), {f: 'size'}),
+      field('Название', inp(st, 'name', {max: 100}), {f: 'name', cls: 'hb-span2'}),
+      field('Размер', inp(st, 'size', {max: 100, suggest: sizeList()}), {f: 'size'}),
       field('Встречается', sel(st, 'rarity', O.rarity), {f: 'rarity'}),
       field('Скорость, фт.', inp(st, 'speed', {num: true, min: 0, max: 120, step: 5, cls: 'hb-num'}), {f: 'speed'}),
       field('Тёмное зрение, фт.', inp(st, 'darkvision', {num: true, min: 0, max: 300, step: 10, cls: 'hb-num', ph: 'нет', zb: true}), {f: 'darkvision'})),
       moveBox(st, 'нет', 'move'),
       field('Описание', area(st, 'desc', 4), {f: 'desc', wide: true}),
-      field('Возраст', area(st, 'age', 2, {max: 1500}), {f: 'age', wide: true}),
-      field('Языки — текст в листе', area(st, 'languages', 2, {max: 1500}), {f: 'languages', wide: true,
+      field('Возраст', area(st, 'age', 2, {max: 1800}), {f: 'age', wide: true}),
+      field('Языки — текст в листе', area(st, 'languages', 2, {max: 1800}), {f: 'languages', wide: true,
         help: 'Только описание. Какие языки сайт выдаёт герою — в блоке «Владения и языки».'})])];
     out.push(card('Характеристики', [
       field('Прибавки', asiBox(st), {f: 'asi', wide: true}),
@@ -592,7 +592,7 @@
       resHead('res'), resBox(st), errBox('res')]));
     out.push(card('Расовые заклинания', [innateBox(st)], {f: 'innate', lead: 'Заклинания расы по уровню героя: лист покажет их в магии.'}));
     out.push(card('Подрасы', [
-      field('Как называются', inp(st, 'subraces_label', {max: 40, ph: 'Подрасы'}), {f: 'subraces_label'}),
+      field('Как называются', inp(st, 'subraces_label', {max: 50, ph: 'Подрасы'}), {f: 'subraces_label'}),
       subsBox()], {f: 'subraces'}));
     return out;
   };
@@ -626,7 +626,7 @@
         ontoggle: function () { openSubs[key] = d.open; }},
         h('summary', {}, h('b', {text: s.name || 'Новая подраса'}), h('span', {class: 'muted small', text: subLine(s)})),
         h('div', {class: 'hb-subrace-body'},
-          grid(field('Название', inp(s, 'name', {max: 80, after: function (v) { d.querySelector('summary b').textContent = v || 'Новая подраса'; }}), {cls: 'hb-span2'}),
+          grid(field('Название', inp(s, 'name', {max: 100, after: function (v) { d.querySelector('summary b').textContent = v || 'Новая подраса'; }}), {cls: 'hb-span2'}),
             field('Скорость, фт.', inp(s, 'speed', {num: true, min: 0, max: 120, step: 5, cls: 'hb-num', ph: 'как у расы', zb: true})),
             field('Тёмное зрение, фт.', inp(s, 'darkvision', {num: true, min: 0, max: 300, step: 10, cls: 'hb-num', ph: 'как у расы', zb: true}))),
           moveBox(s, 'как у расы'),
@@ -687,8 +687,8 @@
       var d = h('details', {class: 'hb-subrace', open: openSubs[key] || !op.name ? true : null, 'data-hb-sync': true, ontoggle: function () { openSubs[key] = d.open; }},
         h('summary', {}, h('b', {text: op.name || 'Новый вариант'}), sum = h('span', {class: 'muted small', text: line()})),
         h('div', {class: 'hb-subrace-body'},
-          grid(field('Название', inp(op, 'name', {max: 120, after: function (v) { d.querySelector('summary b').textContent = v || 'Новый вариант'; }}), {cls: 'hb-span2'}),
-            field('Подпись под названием', inp(op, 'note', {max: 300, ph: 'Пусто — перечислить владения'}), {cls: 'hb-span2'})),
+          grid(field('Название', inp(op, 'name', {max: 150, after: function (v) { d.querySelector('summary b').textContent = v || 'Новый вариант'; }}), {cls: 'hb-span2'}),
+            field('Подпись под названием', inp(op, 'note', {max: 360, ph: 'Пусто — перечислить владения'}), {cls: 'hb-span2'})),
           h('div', {class: 'hb-sub-h', text: 'Что даёт этот вариант'}), grantsBox(op),
           h('p', {class: 'hb-sub-foot'}, h('button', {type: 'button', class: 'btn btn-small btn-danger-ghost', onclick: function () {
             s.options.splice(i, 1); dirty = true; render(); }}, icon('u-trash'), 'Убрать вариант'))));
@@ -699,7 +699,7 @@
       s.options.push({id: '', name: '', note: '', grants: {fixed: [], choices: []}});
       dirty = true; render('.hb-subs > .hb-subrace:last-of-type input'); }}, icon('u-plus'), s.options.length ? 'Вариант' : 'Добавить варианты'));
     return [s.options.length ? grid(
-      field('Как называется выбор', inp(s, 'label', {max: 60, ph: 'Например: Дом, Фракция, Специализация'}), {cls: 'hb-span3'}),
+      field('Как называется выбор', inp(s, 'label', {max: 75, ph: 'Например: Дом, Фракция, Специализация'}), {cls: 'hb-span3'}),
       field('Сколько выбрать', inp(s, 'count', {num: true, min: 1, max: 20, blank: 1, cls: 'hb-num'}))) : null,
       s.options.length ? h('div', {class: 'hb-checks'}, h('div', {class: 'hb-checkrow'}, check(s, 'required', 'Выбрать обязательно'))) : null, box];
   }
@@ -730,7 +730,7 @@
   function magicBox() {
     return [rows(st.magic, function (r) {
       return h('div', {class: 'hb-grid hb-grid-magic'},
-        field('Заклинание', inp(r, 'spell', {max: 100, suggest: spellsList(), ph: 'Начните вводить название'})),
+        field('Заклинание', inp(r, 'spell', {max: 120, suggest: spellsList(), ph: 'Начните вводить название'})),
         field('Как накладывается', sel(r, 'way', O.bg.ways)),
         field('С уровня', inp(r, 'lvl', {num: true, min: 1, max: 20, blank: 1, cls: 'hb-num'})));
     }, function () { return {lvl: 1, spell: '', way: 'long'}; }, 'Заклинание', {removeText: 'Убрать заклинание'}),
@@ -760,9 +760,9 @@
           return field('Инструмент по выбору героя', sel(it, 'pick', have ? picks : [[it.pick, 'Такого выбора уже нет']].concat(picks)));
         }
         return h('div', {class: 'hb-grid hb-grid-kit'},
-          field('Вещь', inp(it, 'name', {max: 120, suggest: things, ph: 'Из справочника или своё название', after: function () { it.id = ''; }})),
+          field('Вещь', inp(it, 'name', {max: 150, suggest: things, ph: 'Из справочника или своё название', after: function () { it.id = ''; }})),
           field('Сколько', inp(it, 'qty', {num: true, min: 1, max: 999, blank: 1, cls: 'hb-num'})),
-          field('Пояснение', inp(it, 'note', {max: 300})));
+          field('Пояснение', inp(it, 'note', {max: 360})));
       }, function () { return {id: '', name: '', qty: 1, note: '', pick: ''}; }, 'Вещь', {removeText: 'Убрать вещь'});
       if (picks.length && !used) list.append(h('button', {type: 'button', class: 'btn btn-ghost btn-small hb-add', onclick: function () {
         k.items.push({id: '', name: '', qty: 1, note: '', pick: picks[0][0]}); dirty = true; render(); }}, icon('u-plus'), 'Инструмент по выбору героя'));
@@ -779,10 +779,10 @@
   BUILD.background = function () {
     st.feature = st.feature || {name: '', text: ''};
     return [card('Основное', [
-      field('Название', inp(st, 'name', {max: 80}), {f: 'name'}),
+      field('Название', inp(st, 'name', {max: 100}), {f: 'name'}),
       field('Описание', area(st, 'desc', 5), {f: 'desc', wide: true})]),
-      card('Особенность', [field('Название особенности', inp(st.feature, 'name', {max: 100}), {f: 'feature'}),
-        field('Текст', area(st.feature, 'text', 4, {max: 4000}), {wide: true}),
+      card('Особенность', [field('Название особенности', inp(st.feature, 'name', {max: 120}), {f: 'feature'}),
+        field('Текст', area(st.feature, 'text', 4, {max: 5000}), {wide: true}),
         h('div', {class: 'hb-sub-h', id: 'hb-f-more'}, 'Ещё особенности', rev('more')), traitsBox(st, 'more'), errBox('more')]),
       card('Владения и языки', grantsBox(st), {f: 'grants', lead: 'Что сайт выдаёт герою с этой предысторией.'}),
       card('Варианты на выбор', specBox(), {f: 'spec',
@@ -809,9 +809,9 @@
         pickTokens(st, 'spells', 'hb-spells-more', O.spells, {label: 'Добавить заклинание в список'})]),
       card('Стартовые вещи и монеты', kitBox(), {f: 'kit', lead: 'Кладутся в инвентарь и кошелёк нового героя вместе со снаряжением класса.'}),
       card('Текст для листа', [
-        field('Инструменты', inp(st, 'tools', {max: 300}), {f: 'tools', wide: true}),
-        field('Языки', inp(st, 'languages', {max: 300}), {f: 'languages', wide: true}),
-        field('Снаряжение', area(st, 'equipment', 3, {max: 2000}), {f: 'equipment', wide: true,
+        field('Инструменты', inp(st, 'tools', {max: 360}), {f: 'tools', wide: true}),
+        field('Языки', inp(st, 'languages', {max: 360}), {f: 'languages', wide: true}),
+        field('Снаряжение', area(st, 'equipment', 3, {max: 2400}), {f: 'equipment', wide: true,
           help: 'Только текст. Что герой получит на самом деле, задают блоки выше.'})],
         {lead: 'Как это записано в книге. Пустое поле сайт заполнит сам — по владениям и стартовым вещам.'})];
   };
@@ -849,7 +849,7 @@
         field('Из списка', sel(r, 'cls', [['', 'Любого класса']].concat(O.fe.classes))),
         field('Школа', sel(r, 'school', [['', 'Любая']].concat(O.fe.schools))), way(r), since(r));
       return h('div', {class: 'hb-grid hb-grid-magic'},
-        field('Заклинание', inp(r, 'spell', {max: 100, suggest: spellsList(), ph: 'Начните вводить название'})), way(r), since(r));
+        field('Заклинание', inp(r, 'spell', {max: 120, suggest: spellsList(), ph: 'Начните вводить название'})), way(r), since(r));
     }, function () { return {key: '', kind: 'one', spell: '', way: 'long', lvl: 1}; }, 'Заклинание', {removeText: 'Убрать заклинание'});
     var one = box.lastChild, foot = h('div', {class: 'hb-adds'});
     box.append(foot);
@@ -862,7 +862,7 @@
     return rows(st.hits, function (r) {
       var saving = function () { return !!r.save; };
       return [h('div', {class: 'hb-grid'},
-          field('Название', inp(r, 'name', {max: 60, ph: 'Например: Удар грома'}), {cls: 'hb-span2'}),
+          field('Название', inp(r, 'name', {max: 75, ph: 'Например: Удар грома'}), {cls: 'hb-span2'}),
           field('Когда попал', sel(r, 'when', O.fe.when)), field('Как часто', sel(r, 'per', O.fe.per)),
           field('Ещё урон', inp(r, 'dice', {max: 12, ph: 'Нет или 1к6'})),
           field('Прибавить к нему', sel(r, 'plus', O.fe.plus)),
@@ -873,7 +873,7 @@
           field('Спасбросок цели', sel(r, 'save', [['', 'Не нужен']].concat(ABS.map(function (a) { return [a.id, a.name]; })))),
           shown(field('При провале цель', sel(r, 'cond', [['', 'Без состояния']].concat(O.fe.conds))), saving),
           shown(field('Как долго', sel(r, 'until', O.fe.until), {cls: 'hb-span2'}), function () { return saving() && !!r.cond; })),
-        shown(field('Что ещё при провале', inp(r, 'fail', {max: 80, ph: 'Например: отброшена на 10 фт.'}), {wide: true}), saving),
+        shown(field('Что ещё при провале', inp(r, 'fail', {max: 100, ph: 'Например: отброшена на 10 фт.'}), {wide: true}), saving),
         shown(check(r, 'gate', 'И этот урон — только при провале'), function () { return saving() && !!r.dice; })];
     }, function () {
       return {key: '', name: '', when: 'weapon', per: 'turn', crit: false, dice: '', plus: '', dt: 'weapon', uses: '', reset: 'long',
@@ -888,7 +888,7 @@
       var is = function () { var list = [].slice.call(arguments); return function () { return has(list, r.effect); }; };
       r.add = String(r.add || 2);
       return [h('div', {class: 'hb-grid'},
-          field('Название', inp(r, 'name', {max: 60, ph: 'Например: Ответный огонь'}), {cls: 'hb-span2'}),
+          field('Название', inp(r, 'name', {max: 75, ph: 'Например: Ответный огонь'}), {cls: 'hb-span2'}),
           field('Что делает', sel(r, 'effect', O.fe.effects)),
           shown(field('Когда попали', sel(r, 'on', O.fe.on)), function () { return !has(['take', 'vanish'], r.effect); }),
           shown(field('Кости', inp(r, 'dice', {max: 12, ph: '1к8'})), is('reduce', 'back', 'minus')),
@@ -900,7 +900,7 @@
         shown(check(r, 'half', 'При успехе — половина урона'), is('back')),
         shown(field('Виды урона', chips(r, 'dts', O.damage, {label: 'Виды урона'}), {wide: true, help: 'Ничего не отмечено — любой урон.'}), is('resist')),
         shown(check(r, 'any', 'И от урона без броска атаки: заклинание по области, дыхание, ловушка'), is('resist', 'reduce', 'half', 'back', 'take', 'vanish')),
-        field('Пояснение', inp(r, 'note', {max: 120, ph: 'Например: союзник в 30 фт., которого вы видите'}), {wide: true})];
+        field('Пояснение', inp(r, 'note', {max: 150, ph: 'Например: союзник в 30 фт., которого вы видите'}), {wide: true})];
     }, function () {
       return {key: '', name: '', effect: 'resist', on: 'me', dice: '', plus: '', dt: O.damage[0], dts: [], any: false, add: 2, save: 'dex',
         half: false, note: '', uses: '', reset: 'long'};
@@ -912,7 +912,7 @@
       var saving = function () { return mayS() && !!r.save; };
       r.half = r.half ? '1' : '';
       return [h('div', {class: 'hb-grid'},
-          field('Название', inp(r, 'name', {max: 60, ph: 'Например: Огненное дыхание'}), {cls: 'hb-span2'}),
+          field('Название', inp(r, 'name', {max: 75, ph: 'Например: Огненное дыхание'}), {cls: 'hb-span2'}),
           field('Чем тратится ход', sel(r, 'econ', O.fe.econ)), field('Что делает', sel(r, 'effect', O.fe.does)),
           shown(field('Кости', inp(r, 'dice', {max: 12, ph: '2к6'})), number),
           shown(field('Прибавить к ним', sel(r, 'plus', O.fe.plus)), number),
@@ -924,8 +924,8 @@
           field('Состояние цели', sel(r, 'cond', [['', 'Без состояния']].concat(O.fe.conds))),
           shown(field('Как долго', sel(r, 'dur', O.fe.dur), {cls: 'hb-span2'}), function () { return !!r.cond; }),
           shown(field('Повторный спасбросок', sel(r, 'again', O.fe.again)), function () { return saving() && !!r.cond && has(O.fe.long, r.dur); })),
-        h('div', {class: 'hb-grid'}, field('Кто цели', inp(r, 'area', {max: 80, ph: 'Например: все в конусе 15 фт.'}), {cls: 'hb-span2'}), usesFields(r)),
-        field('Пояснение', inp(r, 'note', {max: 120, ph: 'Например: провал — отброшены на 10 фт.'}), {wide: true})];
+        h('div', {class: 'hb-grid'}, field('Кто цели', inp(r, 'area', {max: 100, ph: 'Например: все в конусе 15 фт.'}), {cls: 'hb-span2'}), usesFields(r)),
+        field('Пояснение', inp(r, 'note', {max: 150, ph: 'Например: провал — отброшены на 10 фт.'}), {wide: true})];
     }, function () {
       return {key: '', name: '', econ: 'action', effect: 'damage', dice: '', plus: '', dt: O.damage[0], save: '', half: true, cond: '', dur: 'start', again: '',
         area: '', note: '', uses: '', reset: 'long'};
@@ -951,10 +951,10 @@
         st.acts.some(function (r) { return r.save && has(['damage', 'none'], r.effect); });
     };
     return [card('Основное', [
-      field('Название', inp(st, 'name', {max: 80}), {f: 'name', wide: true}),
+      field('Название', inp(st, 'name', {max: 100}), {f: 'name', wide: true}),
       field('Описание', area(st, 'desc', 6), {f: 'desc', wide: true})]),
       card('Требование', [needBox(),
-        field('Своими словами', inp(st, 'pre', {max: 160, ph: 'Нет'}), {f: 'pre', wide: true,
+        field('Своими словами', inp(st, 'pre', {max: 200, ph: 'Нет'}), {f: 'pre', wide: true,
           help: st.like && init.v.pre || BASE && BASE.pre ? 'Требование из книги сайт проверяет сам, пока текст не изменён.' : 'Этот текст сайт не проверяет — решаете вы.'})],
         {f: 'need', lead: 'Условия сайт проверяет сам, нужны все сразу. Пока они не выполнены, игрок черту не возьмёт.'}),
       card('+1 к характеристике', [field('На выбор из', chips(st, 'asi_from', ABS.map(function (a) { return [a.id, a.name]; })),

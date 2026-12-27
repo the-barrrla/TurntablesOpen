@@ -55,7 +55,7 @@ def clean_sound(raw):
 
 def clean_frame(raw):
     r = raw if isinstance(raw, dict) else {}
-    return {"file": _id(r.get("file")), "text": str(r.get("text") or "").replace("\r\n", "\n").strip()[:600],
+    return {"file": _id(r.get("file")), "text": str(r.get("text") or "").replace("\r\n", "\n").strip()[:750],
             "dur": round(_num(r.get("dur"), FRAME_DEFAULT_SEC, 1, 120), 2),
             "sounds": [clean_sound(s) for s in (r.get("sounds") or [])[:MAX_FRAME_SOUNDS] if isinstance(s, dict)]}
 
@@ -72,12 +72,12 @@ def clean(raw):
     hl = r.get("highlight") if isinstance(r.get("highlight"), dict) else {}
     return {
         "ready": bool(r.get("ready")),
-        "epigraph": _text(r.get("epigraph"), 300),
+        "epigraph": _text(r.get("epigraph"), 360),
         "order": order,
         "on": on,
         "splash": {"screen": _where(sp.get("screen"), "all")},
         "song": {"file": _id(so.get("file")), "cover": _id(so.get("cover")),
-                 "title": _text(so.get("title"), 120), "artist": _text(so.get("artist"), 120),
+                 "title": _text(so.get("title"), 150), "artist": _text(so.get("artist"), 150),
                  "start": round(_num(so.get("start"), 0, 0, 3600), 2),
                  "fade_in": round(_num(so.get("fade_in"), 2, 0, 30), 2),
                  "fade_out": round(_num(so.get("fade_out"), 3, 0, 30), 2),
@@ -155,8 +155,8 @@ def timeline(prep, files, title="", number=None, splash=None):
                 cover = None
             full = so["mode"] == "full"
             steps.append({"type": "song", "t0": t, "dur": n if full else 0.0, "aend": t + n, "file": so["file"],
-                          "cover": cover, "title": so["title"] or _text(meta.get("title"), 120) or "Без названия",
-                          "artist": so["artist"] or _text(meta.get("artist"), 120),
+                          "cover": cover, "title": so["title"] or _text(meta.get("title"), 150) or "Без названия",
+                          "artist": so["artist"] or _text(meta.get("artist"), 150),
                           "peaks": [round(float(p), 3) for p in (meta.get("peaks") or [])[:400] if isinstance(p, (int, float))],
                           "start": so["start"], "fade_in": so["fade_in"], "fade_out": so["fade_out"],
                           "length": n, "mode": so["mode"], "screen": so["screen"], "sound": so["sound"]})

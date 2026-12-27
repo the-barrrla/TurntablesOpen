@@ -10,7 +10,7 @@
     <p class="muted small ar-meta">обновлено <time data-tip="{{ art.updated_at|full_dt }}">{{ art.updated_at|human_dt }}</time>, создано <time data-tip="{{ art.created_at|full_dt }}">{{ art.created_at|human_dt }}</time></p>
   </div>
   <div class="actions ar-acts">
-    {% if is_admin %}<a class="btn btn-small" href="{{ url_for('sheet_edit', title=art.title) }}">{{ icon('u-edit') }} Править</a>{% endif %}
+    {% if is_admin %}<a class="btn btn-small" href="{{ url_for('sheet_edit', title=art.title) }}">{{ icon('u-edit') }} Изменить</a>{% endif %}
     <details class="menu ar-more">
       <summary class="icon-btn" aria-label="Ещё" title="Ещё">⋯</summary>
       <div class="dropdown">

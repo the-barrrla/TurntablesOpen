@@ -4,7 +4,7 @@
     <fieldset class="aff-f"><legend>Что герой замечает</legend>
       <div class="aff-list">{% for r in rows %}{{ ap.opt('sign', r.t, r.s ~ (' На листе: ' ~ r.num ~ '.' if r.num), r.on, r.id) }}{% endfor %}</div>
     </fieldset>
-    <label class="aff-f"><span>Своими словами (по желанию)</span><textarea name="words" rows="3" maxlength="400" data-aff-mirror="words" placeholder="Что герой чувствует этим утром">{{ feel }}</textarea></label>
+    <label class="aff-f"><span>Своими словами (по желанию)</span><textarea name="words" rows="3" maxlength="500" data-aff-mirror="words" placeholder="Что герой чувствует этим утром">{{ feel }}</textarea></label>
     {% if steel %}<div class="aff-die"><label><span>Вернуть хитов</span><input name="back" type="number" min="0" max="999" inputmode="numeric" placeholder="0"></label><p>По книге удар без магии и серебра урона не наносит.</p></div>{% endif %}
     <div class="aff-foot"><button class="btn">Показать игроку</button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
   </div>

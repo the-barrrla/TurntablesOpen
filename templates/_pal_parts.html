@@ -33,6 +33,8 @@
   {% if 'help' in k %}{{ pal_row('u-hand', 'Помощь', 'Бонусное действие' ~ (', враг может быть в 30 фт.' if v.pal.strike), url_for('action', cid=cid, actor=ak, ty='common', pick='src-common=help', econ='bonus', next=ln) if v.act, 'Помочь') }}{% endif %}
   {% if 'cunning' in k %}{{ pal_row('u-run', 'Хитрое действие', 'Рывок, Отход или Засада бонусным действием', url_for('action', cid=cid, actor=ak, ty='common', pick='src-common=dash', econ='bonus', next=ln) if v.act, 'Выбрать') }}{% endif %}
   {% for a in v.attacks %}{{ pal_row('u-combat', a.n, a.hit ~ ' к попаданию' ~ (' · ' ~ a.dmg if a.dmg), url_for('action', cid=cid, actor=ak, ty='attack', pick='src-monster=' ~ a.i, econ='action', next=ln) if v.act, 'Атака') }}{% endfor %}
+  {# умения класса с расходом — те же, что на вкладке «Умение» окна «Действие» (sidekicks.options) #}
+  {% for x in v.pal.features if x.econ and x.k not in ('help', 'cunning') %}{{ pal_row('u-feature', x.n, x.l, url_for('action', cid=cid, actor=ak, ty='feature', pick='src-feature=' ~ x.n, econ=x.econ, next=ln) if v.act, 'Применить') }}{% endfor %}
   {% if v.pal.magic and v.pal.magic.spells %}{{ pal_row('u-spell', 'Заклинания', 'Сл ' ~ v.pal.magic.dc ~ ' · ' ~ (v.pal.magic.spells|map(attribute='name')|join(', ')), url_for('action', cid=cid, actor=ak, ty='spell', next=ln) if v.act, 'Сотворить') }}{% endif %}
 </ul>
 {% endmacro %}

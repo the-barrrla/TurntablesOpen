@@ -7,7 +7,10 @@
 (/map/<id>/vision.png). Список источников света и стены игрокам не отправляются — только результат.
 
 Маски пересчитываются, когда изменилось то, от чего они зависят (положение героев и света, двери, стены, общий свет,
-чувства, время мира): ключ-отпечаток сверяется при каждом запросе состояния поля.
+чувства, время мира): ключ-отпечаток сверяется при каждом запросе состояния поля. Заново считается только то, что
+изменилось на самом деле: карта света — когда сдвинулся или погас источник либо изменились стены, обзор героя — когда
+сдвинулся он сам, изменились стены или свет; многоугольник света помнится, пока рядом с источником не тронули стены.
+Поэтому ход героя без огня стоит одного многоугольника, а не всех.
 
 Подключается из turntables/vtt.py: install(a, K).
 """
@@ -15,7 +18,11 @@ import hashlib
 import io
 import json
 import math
+import threading
+import time
+from collections import OrderedDict
 
+import numpy as np
 from flask import Response, abort, g, request, url_for
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -62,59 +69,121 @@ LID = {"lantern": "open", "shut": "shut"}  # заслонка фонаря: от
 AMBIENT = {"bright": "Ярко", "dim": "Сумрак", "dark": "Темно", "calendar": "По календарю"}
 VMODES = ("vision", "both")
 LIGHT_COLS = ("id", "map_id", "x", "y", "bright", "dim", "kind", "name", "color", "lit", "src", "rev", "cone", "dir")
-MASK_PX, MASK_MAX, MAX_LIGHTS, SECTORS = 8, 2048, 300, 90
+MASK_PX, MASK_MAX, MAX_LIGHTS = 8, 2048, 300
+LIGHT_BUDGET = 50          # столько источников поле держит без оговорок: больше — предупреждение Мастеру
+PAIRS = 300_000            # пар «луч — отрезок» за один проход расчёта: больше — лишняя память, меньше — лишние проходы
+POLY_POINTS = 2_500_000    # столько вершин посчитанных многоугольников помнится на все поля вместе (до 40 МБ)
 MEM_ALPHA, DIM_ALPHA = 172, 96           # непрозрачность тумана: исследованное, но сейчас не видно; сумрак и «серое» тёмное зрение
 DV_LUT = [128] * 128 + [255] * 128        # тёмное зрение: темнота → как тусклый, тусклый → как яркий
 ON_LUT = [0] + [255] * 255
 
 
+def seg_array(segs):
+    """Отрезки [x1, y1, x2, y2] одной таблицей чисел."""
+    if isinstance(segs, np.ndarray):
+        return segs
+    return np.array(segs, dtype=np.float64).reshape(-1, 4)
+
+
+def near_segs(ox, oy, segs, radius):
+    """Преграды для точки: отрезки, задевающие квадрат со стороной 2·radius вокруг неё, и четыре стороны самого квадрата."""
+    s = seg_array(segs)
+    if len(s):
+        s = s[(np.maximum(s[:, 0], s[:, 2]) >= ox - radius) & (np.minimum(s[:, 0], s[:, 2]) <= ox + radius)
+              & (np.maximum(s[:, 1], s[:, 3]) >= oy - radius) & (np.minimum(s[:, 1], s[:, 3]) <= oy + radius)]
+    box = np.array(((ox - radius, oy - radius, ox + radius, oy - radius), (ox + radius, oy - radius, ox + radius, oy + radius),
+                    (ox + radius, oy + radius, ox - radius, oy + radius), (ox - radius, oy + radius, ox - radius, oy - radius)), dtype=np.float64)
+    return np.concatenate((s, box))
+
+
 def vis_polygon(ox, oy, segs, radius):
     """Многоугольник обзора из точки: что видно в квадрате со стороной 2·radius, если отрезки segs ([x1, y1, x2, y2]) не
-    пропускают взгляд. Лучи идут к концам отрезков (и чуть левее и правее каждого); отрезки разложены по секторам углов,
-    поэтому луч сверяется только с теми, что лежат в его стороне."""
-    box = ((ox - radius, oy - radius, ox + radius, oy - radius), (ox + radius, oy - radius, ox + radius, oy + radius),
-           (ox + radius, oy + radius, ox - radius, oy + radius), (ox - radius, oy + radius, ox - radius, oy - radius))
-    use = [s for s in segs if max(s[0], s[2]) >= ox - radius and min(s[0], s[2]) <= ox + radius
-           and max(s[1], s[3]) >= oy - radius and min(s[1], s[3]) <= oy + radius]
-    use.extend(box)
-    two_pi = math.pi * 2
-    sect = [[] for _ in range(SECTORS)]
-    angles = set()
-    for s in use:
-        a1, a2 = math.atan2(s[1] - oy, s[0] - ox), math.atan2(s[3] - oy, s[2] - ox)
-        angles.add(round(a1, 7))
-        angles.add(round(a2, 7))
-        d = a2 - a1
-        if d > math.pi:
-            d -= two_pi
-        elif d < -math.pi:
-            d += two_pi
-        start = a1 if d >= 0 else a2
-        i0 = int((start + math.pi) / two_pi * SECTORS)
-        n = int(abs(d) / two_pi * SECTORS) + 2
-        if abs(abs(d) - math.pi) < 1e-6:             # отрезок проходит через саму точку: кладём во все секторы
-            i0, n = 0, SECTORS
-        for k in range(i0 - 1, i0 + n + 1):
-            sect[k % SECTORS].append(s)
-    pts = []
-    for base in sorted(angles):
-        for ang in (base - 1e-4, base, base + 1e-4):
-            dx, dy = math.cos(ang), math.sin(ang)
-            best = radius * 3
-            for s in sect[int((ang + math.pi) / two_pi * SECTORS) % SECTORS]:
-                ex, ey = s[2] - s[0], s[3] - s[1]
-                den = dx * ey - dy * ex
-                if -1e-12 < den < 1e-12:
-                    continue
-                qx, qy = s[0] - ox, s[1] - oy
-                t = (qx * ey - qy * ex) / den
-                if t <= 1e-7 or t >= best:
-                    continue
-                u = (qx * dy - qy * dx) / den
-                if -1e-9 <= u <= 1 + 1e-9:
-                    best = t
-            pts.append((ox + dx * best, oy + dy * best))
-    return pts
+    пропускают взгляд. Лучи идут к концам отрезков (и чуть левее и правее каждого)."""
+    return [tuple(p) for p in cast_rays(ox, oy, near_segs(ox, oy, segs, radius), radius).tolist()]
+
+
+def cast_rays(ox, oy, use, radius):
+    """Лучи из точки к концам отрезков use (таблица из near_segs): для каждого — ближайшая преграда. Возвращает вершины
+    многоугольника таблицей [[x, y], …]. Луч сверяется только с теми отрезками, в чью сторону он смотрит: лучи разложены
+    по углу, каждый отрезок берёт свой кусок этого ряда. Счёт идёт таблицами (numpy), пары «луч — отрезок» — порциями по PAIRS."""
+    pi, two_pi = math.pi, math.pi * 2
+    qx, qy = use[:, 0] - ox, use[:, 1] - oy
+    rx, ry = use[:, 2] - ox, use[:, 3] - oy
+    ex, ey = use[:, 2] - use[:, 0], use[:, 3] - use[:, 1]
+    a1 = [math.atan2(y, x) for x, y in zip(qx.tolist(), qy.tolist())]
+    a2 = [math.atan2(y, x) for x, y in zip(rx.tolist(), ry.tolist())]
+    ang = [base + off for base in sorted({round(v, 7) for v in a1} | {round(v, 7) for v in a2}) for off in (-1e-4, 0.0, 1e-4)]
+    dx, dy = np.array([math.cos(v) for v in ang]), np.array([math.sin(v) for v in ang])
+    turn = np.array(ang)
+    turn = np.where(turn < -pi, turn + two_pi, np.where(turn > pi, turn - two_pi, turn))
+    order = np.argsort(turn, kind="stable")
+    turn = turn[order]
+    a1, a2 = np.array(a1), np.array(a2)
+    d = a2 - a1
+    d = np.where(d > pi, d - two_pi, np.where(d < -pi, d + two_pi, d))
+    whole = np.abs(d) > pi - 1e-3                   # отрезок проходит через саму точку: сверяются все лучи
+    lo = np.where(d >= 0, a1, a2) - 3e-4            # запас по углу — на лучи «чуть левее и правее» конца отрезка
+    hi = lo + np.abs(d) + 6e-4
+    lo, hi = np.where(whole, -np.inf, lo), np.where(whole, np.inf, hi)
+    over, under = ~whole & (hi > pi), ~whole & (lo < -pi)             # кусок переходит через ±π: вторая часть — с другого края ряда
+    lo2 = np.where(over, -np.inf, np.where(under, lo + two_pi, np.inf))
+    hi2 = np.where(over, hi - two_pi, np.where(under, np.inf, -np.inf))
+    first = np.concatenate((np.searchsorted(turn, lo, "left"), np.searchsorted(turn, lo2, "left")))
+    count = np.maximum(np.concatenate((np.searchsorted(turn, hi, "right"), np.searchsorted(turn, hi2, "right"))) - first, 0)
+    seg = np.concatenate((np.arange(len(use)), np.arange(len(use))))
+    live = count > 0
+    first, count, seg = first[live], count[live], seg[live]
+    ends = np.cumsum(count)
+    cross = qx * ey - qy * ex
+    best = np.full(len(ang), radius * 3, dtype=np.float64)
+    i = 0
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        while i < len(count):
+            j = max(i + 1, int(np.searchsorted(ends, (ends[i - 1] if i else 0) + PAIRS, "right")))
+            n = count[i:j]
+            rep = np.repeat(np.arange(j - i), n)
+            ray = order[np.arange(int(n.sum())) - (np.cumsum(n) - n)[rep] + first[i:j][rep]]
+            sj = seg[i:j][rep]
+            rdx, rdy = dx[ray], dy[ray]
+            den = rdx * ey[sj] - rdy * ex[sj]
+            t = cross[sj] / den
+            u = (qx[sj] * rdy - qy[sj] * rdx) / den
+            hit = ((den <= -1e-12) | (den >= 1e-12)) & (t > 1e-7) & (u >= -1e-9) & (u <= 1 + 1e-9)
+            np.minimum.at(best, ray[hit], t[hit])
+            i = j
+    return np.column_stack((ox + dx * best, oy + dy * best))
+
+
+class PolyCache:
+    """Многоугольники света и обзора, посчитанные недавно: {ключ: вершины}. Ключ — поле, точка, радиус и отпечаток преград
+    рядом с ней, поэтому запись годится, пока стены рядом с источником не тронули. Давно не нужные записи уходят первыми."""
+
+    def __init__(self):
+        self.items, self.points, self.lock = OrderedDict(), 0, threading.Lock()
+
+    def get(self, key):
+        with self.lock:
+            pts = self.items.get(key)
+            if pts is not None:
+                self.items.move_to_end(key)
+            return pts
+
+    def put(self, key, pts):
+        with self.lock:
+            old = self.items.pop(key, None)
+            self.points += len(pts) - (len(old) if old is not None else 0)
+            self.items[key] = pts
+            while self.points > POLY_POINTS and len(self.items) > 1:
+                self.points -= len(self.items.popitem(last=False)[1])
+
+    def clear(self):
+        with self.lock:
+            self.items.clear()
+            self.points = 0
+
+
+POLYS = PolyCache()
+STATS = {"runs": 0, "ms": 0.0, "polys": 0}        # пересчётов масок, сколько занял последний, сколько многоугольников построено (для замеров)
 
 
 def install(a, K):
@@ -221,56 +290,103 @@ def install(a, K):
 
     # ---------------- расчёт ----------------
     def compute(m, c, tokens, info):
+        """Пересчитывает маски поля и возвращает {вид маски: от чего она посчитана}. Маска, посчитанная из тех же данных, что
+        и в прошлый раз, берётся готовой из базы: ход героя без огня не трогает ни карту света, ни обзор остальных героев."""
         mid, st = m["id"], settings(m)
         mp, mw, mh = scale(m)
         size = (mw, mh)
         ws = [w for w in get_db().execute("SELECT * FROM vtt_walls WHERE map_id = ?", (mid,))]
         opened = lambda w: w["kind"] in W.DOORS and w["door"] in ("open", "broken")  # noqa: E731
-        sight = [(w["x1"], w["y1"], w["x2"], w["y2"]) for w in ws if w["flags"] & W.SIGHT and not opened(w)]
-        shade = [(w["x1"], w["y1"], w["x2"], w["y2"]) for w in ws if w["flags"] & W.LIGHT and not opened(w)]
+        sight = seg_array([(w["x1"], w["y1"], w["x2"], w["y2"]) for w in ws if w["flags"] & W.SIGHT and not opened(w)])
+        shade = seg_array([(w["x1"], w["y1"], w["x2"], w["y2"]) for w in ws if w["flags"] & W.LIGHT and not opened(w)])
+        have, was = masks(m), st.get("vis_parts") or {}
+        keys, fresh = {}, {}
 
-        def circle(x, y, r, fill=255, img=None):
-            img = img or Image.new("L", size, 0)
+        def stamp(*what):
+            return hashlib.md5(json.dumps(what, sort_keys=True, default=str).encode()).hexdigest()
+
+        def ready(kind):
+            """Маска этого вида в базе посчитана из тех же данных: считать и сохранять её заново не нужно."""
+            return was.get(kind) == keys[kind] and kind in have and have[kind][0].size == size
+
+        def frame(x, y, r, box):
+            """Рамка круга в точках маски. box — кусок маски (левый, верхний, правый, нижний край), если рисуется только он:
+            Pillow отбрасывает дробную часть координат, поэтому сдвиг в кусок делается уже с целыми числами."""
+            v = [(x - r) * mp, (y - r) * mp, (x + r) * mp, (y + r) * mp]
+            return [int(v[0]) - box[0], int(v[1]) - box[1], int(v[2]) - box[0], int(v[3]) - box[1]] if box else v
+
+        def circle(x, y, r, fill=255, img=None, box=None):
+            img = img or Image.new("L", (box[2] - box[0], box[3] - box[1]) if box else size, 0)
             if r > 0:
-                ImageDraw.Draw(img).ellipse([(x - r) * mp, (y - r) * mp, (x + r) * mp, (y + r) * mp], fill=fill)
+                ImageDraw.Draw(img).ellipse(frame(x, y, r, box), fill=fill)
             return img
 
-        def beam(x, y, r, wide, to, fill=255, img=None):
+        def beam(x, y, r, wide, to, fill=255, img=None, box=None):
             """Луч фонаря: сектор шириной wide градусов в сторону to; wide = 0 — круг."""
             if not wide or r <= 0:
-                return circle(x, y, r, fill, img)
-            img = img or Image.new("L", size, 0)
-            ImageDraw.Draw(img).pieslice([(x - r) * mp, (y - r) * mp, (x + r) * mp, (y + r) * mp], to - wide / 2, to + wide / 2, fill=fill)
+                return circle(x, y, r, fill, img, box)
+            img = img or Image.new("L", (box[2] - box[0], box[3] - box[1]) if box else size, 0)
+            ImageDraw.Draw(img).pieslice(frame(x, y, r, box), to - wide / 2, to + wide / 2, fill=fill)
             return img
+
+        def polygon(x, y, segs, radius):
+            """Вершины многоугольника света или обзора в точках маски, одним рядом чисел: из памяти, если точка и преграды
+            рядом с ней те же. None — многоугольника нет."""
+            near = near_segs(x, y, segs, radius)
+            key = (mid, mp, x, y, radius, hashlib.md5(near.tobytes()).digest())
+            pts = POLYS.get(key)
+            if pts is None:
+                pts = cast_rays(x, y, near, radius) * mp
+                POLYS.put(key, pts)
+                STATS["polys"] += 1
+            return pts.ravel().tolist() if len(pts) >= 3 else None
 
         def poly_mask(x, y, segs, radius):
             img = Image.new("L", size, 0)
-            pts = [(px * mp, py * mp) for px, py in vis_polygon(x, y, segs, radius)]
-            if len(pts) >= 3:
+            pts = polygon(x, y, segs, radius)
+            if pts:
                 ImageDraw.Draw(img).polygon(pts, fill=255)
             return img
 
         black, white = Image.new("L", size, 0), Image.new("L", size, 255)
-        lum = Image.new("L", size, {"bright": 255, "dim": 128, "dark": 0}[ambient(m, c)])
+        lit = sources(m, tokens)[:MAX_LIGHTS]
         murk, has_murk = Image.new("L", size, 0), False
-        for x, y, b, d, dark, wide, to, own in sources(m, tokens)[:MAX_LIGHTS]:
+        for x, y, b, d, dark, wide, to, own in lit:
             if dark:
                 circle(x, y, ft_px(m, b), img=murk)
                 has_murk = True
-                continue
-            rb, rd = ft_px(m, b), ft_px(m, b + d)
-            if rd <= 0:
-                continue
-            ring = beam(x, y, rd, wide, to, 128)
-            beam(x, y, rb, wide, to, 255, ring)
-            if wide and own:               # сам фонарщик стоит в отсвете, а не в луче
-                circle(x, y, ft_px(m, own), 128, ring)
-            lum = ImageChops.lighter(lum, ImageChops.darker(poly_mask(x, y, shade, rd + 4), ring))
-        if has_murk:                       # магическая тьма: внутри неё свет не светит
-            lum = Image.composite(black, lum, murk)
+        keys["light"] = stamp(1, mw, mh, m["w"], m["h"], m["grid_px"], m["grid_ft"], ambient(m, c), lit, hashlib.md5(shade.tobytes()).hexdigest())
+        if ready("light"):
+            lum = have["light"][0]
+        else:
+            lum = Image.new("L", size, {"bright": 255, "dim": 128, "dark": 0}[ambient(m, c)])
+            draft = Image.new("L", size, 0)        # многоугольник света рисуется целиком, а в дело идёт кусок маски вокруг источника:
+            pen = ImageDraw.Draw(draft)            # на большом поле свет факела не перебирает всю маску
+            for x, y, b, d, dark, wide, to, own in lit:
+                rb, rd = ft_px(m, b), ft_px(m, b + d)
+                if dark or rd <= 0:
+                    continue
+                edge = max(rd, ft_px(m, own) if wide and own else 0)
+                box = (max(0, math.floor((x - edge) * mp) - 1), max(0, math.floor((y - edge) * mp) - 1),
+                       min(mw, math.ceil((x + edge) * mp) + 2), min(mh, math.ceil((y + edge) * mp) + 2))
+                pts = polygon(x, y, shade, rd + 4) if box[2] > box[0] and box[3] > box[1] else None
+                if not pts:                    # источник целиком за краем поля
+                    continue
+                ring = beam(x, y, rd, wide, to, 128, box=box)
+                beam(x, y, rb, wide, to, 255, ring, box)
+                if wide and own:               # сам фонарщик стоит в отсвете, а не в луче
+                    circle(x, y, ft_px(m, own), 128, ring, box)
+                pen.polygon(pts, fill=255)
+                glow = ImageChops.darker(draft.crop(box), ring)
+                pen.polygon(pts, fill=0)
+                lum.paste(ImageChops.lighter(lum.crop(box), glow), box)
+            if has_murk:                       # магическая тьма: внутри неё свет не светит
+                lum = Image.composite(black, lum, murk)
+            fresh["light"] = lum
         far = math.hypot(m["w"], m["h"]) + 10
         limit = ft_px(m, st.get("vision_limit")) or far
-        party, heroes = black.copy(), {}
+        walls = hashlib.md5(sight.tobytes()).hexdigest()
+        party = black.copy()
         for t in tokens:
             data = jload(t["data"])
             if not is_eye(t, data):
@@ -279,6 +395,11 @@ def install(a, K):
             if out:
                 continue
             s, x, y = senses_of(t, info), t["x"], t["y"]
+            kind = f"h{t['id']}"
+            keys[kind] = stamp(keys["light"], walls, x, y, s, blind, st.get("vision_limit") or 0)
+            if ready(kind):
+                party = ImageChops.lighter(party, have[kind][0])
+                continue
             see = black if blind else lum
             if s.get("darkvision") and not blind:
                 zone = circle(x, y, ft_px(m, s["darkvision"]))
@@ -293,19 +414,21 @@ def install(a, K):
             view = poly_mask(x, y, sight, min(limit, far))
             if limit < far:
                 view = ImageChops.darker(view, circle(x, y, limit))
-            seen = ImageChops.darker(view, see)
-            heroes[t["id"]] = seen
-            party = ImageChops.lighter(party, seen)
-        old = masks(m).get("explored")
-        explored = old[0] if old is not None and old[0].size == size else black
+            fresh[kind] = ImageChops.darker(view, see)
+            party = ImageChops.lighter(party, fresh[kind])
+        old = have.get("explored")
+        kept = old is not None and old[0].size == size
+        explored = old[0] if kept else black
         if st.get("explore", True):
             explored = ImageChops.lighter(explored, party.point(ON_LUT))
-        get_db().execute("DELETE FROM vtt_masks WHERE map_id = ? AND kind LIKE 'h%'", (mid,))
-        save_mask(mid, "party", party)
-        save_mask(mid, "explored", explored)
-        save_mask(mid, "light", lum)
-        for tid, img in heroes.items():
-            save_mask(mid, f"h{tid}", img)
+        if not kept or explored is not old[0] and ImageChops.difference(explored, old[0]).getbbox():
+            fresh["explored"] = explored
+        fresh["party"] = party
+        for kind in [k for k in have if k.startswith("h") and k not in keys]:          # герой ушёл с поля или выбыл
+            get_db().execute("DELETE FROM vtt_masks WHERE map_id = ? AND kind = ?", (mid, kind))
+        for kind, img in fresh.items():
+            save_mask(mid, kind, img)
+        return keys
 
     def burn_out(m, c, tokens):
         """Свет на фишках догорает по времени мира: гасит и оставляет Мастеру предупреждение. Возвращает, было ли что гасить."""
@@ -342,9 +465,11 @@ def install(a, K):
             if burned:
                 db.commit()
             return m
-        compute(m, c, tokens, info)
+        t0 = time.perf_counter()
+        parts = compute(m, c, tokens, info)
+        STATS.update(runs=STATS["runs"] + 1, ms=(time.perf_counter() - t0) * 1000)
         st = jload(db.execute("SELECT settings FROM campaign_maps WHERE id = ?", (mid,)).fetchone()[0])
-        st.update(vis_key=key, vis_rev=st.get("vis_rev", 0) + 1, fog_seq=st.get("fog_seq", 0) + 1, fog_pub=st.get("fog_pub", 0) + 1)
+        st.update(vis_key=key, vis_parts=parts, vis_rev=st.get("vis_rev", 0) + 1, fog_seq=st.get("fog_seq", 0) + 1, fog_pub=st.get("fog_pub", 0) + 1)
         db.execute("UPDATE campaign_maps SET settings = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), mid))
         cb = db.execute("SELECT map_id FROM combats WHERE campaign_id = ?", (m["campaign_id"],)).fetchone()
         if cb and cb["map_id"] == mid:
@@ -543,7 +668,7 @@ def install(a, K):
         if not (b or d):
             return None
         dark = f.get("dark") == "1"
-        return (" ".join((f.get("name") or "").split())[:40] or ("Магическая тьма" if dark else "Свет"), b, 0 if dark else d, 0, dark, 0 if dark else wide(f) or 0)
+        return (" ".join((f.get("name") or "").split())[:50] or ("Магическая тьма" if dark else "Свет"), b, 0 if dark else d, 0, dark, 0 if dark else wide(f) or 0)
 
     def wide(f):
         """Ширина луча из формы: 0 — круг, иначе 10–350 градусов; None — не прислали."""
@@ -581,7 +706,13 @@ def install(a, K):
     K.light_turn = light_turn
 
     def import_lights(mid, lights, ambient_hex):
-        """Свет из файла Universal VTT: радиус в клетках одним числом — половина яркий, половина тусклый («ещё столько же»)."""
+        """Свет из файла Universal VTT: радиус в клетках одним числом — половина яркий, половина тусклый («ещё столько же»).
+        Возвращает предупреждения Мастеру: света больше, чем поле берёт или держит без оговорок."""
+        warn = []
+        if len(lights) > MAX_LIGHTS:
+            warn.append(f"Источников света в файле {len(lights)} — взяты первые {MAX_LIGHTS}: больше поле не держит.")
+        elif len(lights) > LIGHT_BUDGET:
+            warn.append(f"Источников света больше {LIGHT_BUDGET} ({len(lights)}): на слабых телефонах поле может тормозить.")
         db = get_db()
         m = db.execute("SELECT * FROM campaign_maps WHERE id = ?", (mid,)).fetchone()
         ft = m["grid_ft"] or 5
@@ -599,8 +730,9 @@ def install(a, K):
             lumi = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255
             st["light"] = "bright" if lumi >= .6 else "dim" if lumi >= .25 else "dark"
         db.execute("UPDATE campaign_maps SET settings = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), mid))
+        return warn
 
-    K.import_lights = import_lights
+    K.import_lights, K.max_lights = import_lights, MAX_LIGHTS
 
     def copy_lights(src_mid, dst_mid):
         for r in light_rows(src_mid):

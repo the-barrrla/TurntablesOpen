@@ -371,7 +371,7 @@ def install(a, K):
         a.get_campaign(cid)
         f, db = request.form, a.get_db()
         back = redirect(url_for("gen_find", cid=cid, **params(f)["args"]))
-        title, text, notes, do = K.line(f, "t_title", 80), K.line(f, "t_text", 600), K.line(f, "t_notes", 600), f.get("do")
+        title, text, notes, do = K.line(f, "t_title", 100), K.line(f, "t_text", 750), K.line(f, "t_notes", 750), f.get("do")
         if not title or not text:
             flash("Впишите название и что видит отряд — пустую находку не записываем.", "error")
             return back

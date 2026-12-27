@@ -130,7 +130,7 @@ def clean(raw, images=None):
             url = _line(n.get("url"), 2000)
             out["url"] = url if URL_RE.match(url) else ""
         else:
-            label = _line(n.get("label"), 300)
+            label = _line(n.get("label"), 360)
             if label:
                 out["label"] = label
         nodes.append(out)
@@ -153,7 +153,7 @@ def clean(raw, images=None):
                 out[key] = e[key]
         if isinstance(e.get("color"), str) and COLOR_RE.match(e["color"]):
             out["color"] = e["color"].lower()
-        label = _line(e.get("label"), 300)
+        label = _line(e.get("label"), 360)
         if label:
             out["label"] = label
         edges.append(out)
@@ -287,7 +287,7 @@ def view_node(n, admin, rows, known):
     """Что показать в карточке: словарь v (html, title, url, img, state, secret, host) или None — карточки не видно."""
     kind = n["type"]
     if kind == "text":
-        html = str(A.render_content(n.get("text", "")))
+        html = str(A.render_content(n.get("text", ""), article=True))        # доску, как и статью, пишет Мастер
         if not admin and _blank(html):
             return None                   # в карточке был только тайный текст
         return {"html": html, "secret": True} if admin and A.has_secret_blocks(n.get("text", "")) else {"html": html}
@@ -317,7 +317,7 @@ def view_node(n, admin, rows, known):
     if row["kind"] == KIND:
         v["state"] = "board"
     else:
-        v["html"] = str(A.render_content(row["content"]))
+        v["html"] = str(A.render_content(row["content"], article=True))
     if admin and row["is_secret"]:
         v["secret"] = True
     return v
@@ -557,7 +557,7 @@ def install(a):
             updated, uid = a.now(), a.current_user()["id"]
             db.execute("UPDATE articles SET title = ?, title_key = ?, category = ?, content = ?, is_secret = ?, updated_by = ?,"
                        " updated_at = ? WHERE id = ?", (title, a.key_of(title), category, content, secret, uid, updated, aid))
-            a.add_revision(db, aid, title, category, content, secret, " ".join(request.form.get("comment", "").split())[:200]
+            a.add_revision(db, aid, title, category, content, secret, " ".join(request.form.get("comment", "").split())[:240]
                            or "Правка доски")
             a.save_links(db, aid, link_text(data))
             if a.key_of(row["title"]) != a.key_of(title):

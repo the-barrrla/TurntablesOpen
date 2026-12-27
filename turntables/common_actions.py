@@ -247,8 +247,8 @@ def install(a):
             M.add(a_st, "hide", "Прячется" + (f" (Скрытность {total})" if total.lstrip("-").isdigit() else ""), src=actor_key)
             return "Засада: прячется" + (f", Скрытность {total}" if total.lstrip("-").isdigit() else " — бросьте Ловкость (Скрытность)")
         if key == "ready":
-            what = " ".join((f.get("ready_what") or "").split())[:80]
-            when = " ".join((f.get("ready_when") or "").split())[:80]
+            what = " ".join((f.get("ready_what") or "").split())[:100]
+            when = " ".join((f.get("ready_when") or "").split())[:100]
             u, r = until_for(a_cb, "start")
             sid = (f.get("ready_spell") or "") if actor_key.startswith("pc:") else ""
             mine = sid and any(s["id"] == sid and not s.get("ritual_only") for s in a.actor_options(actor_key, cid)["spells"])

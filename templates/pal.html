@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import npc_avatar with context %}
+{% from "_macros.html" import npc_framed with context %}
 {% from "_pal_parts.html" import pal_nums, pal_state, pal_hd, pal_acts with context %}
 {# Лист напарника (turntables/sidekicks.py): Мастеру и игроку, который его ведёт. Заметок Мастера и закрытых полей НПС здесь нет. #}
 {% block title %}{{ v.name }}{% endblock %}
@@ -9,7 +9,7 @@
 <div id="live-root" class="pal-page">
 <p class="muted small"><a href="{{ url_for('party', cid=c.id) }}#members">Отряд · {{ campaign_title(c) }}</a>{% if is_admin %}&emsp;<a href="{{ url_for('npc_view', nid=v.id) }}">Карточка НПС</a>{% endif %}</p>
 <header class="pal-head">
-  {{ npc_avatar(v.row, 'pal-ava') }}
+  {{ npc_framed(v.row, 'pal-ava') }}
   <div class="pal-who"><h1>{{ v.name }}</h1>
     <p>Напарник · {{ pal.cls_name }}{% if pal.role_name %} ({{ pal.role_name|lower }}){% endif %}, {{ pal.lv }} уровень{% if v.mine %} · ведёте вы{% elif v.lead %} · ведёт {{ v.lead.username }}{% endif %}{% if not v.row.companion %} · не в отряде{% endif %}</p></div>
   <div class="pal-btns">

@@ -239,7 +239,7 @@
     if (!td) return;
     sel.r = sel.r2 = m[0]; sel.c = sel.c2 = m[1]; paint();
     var box = document.createElement('textarea');
-    box.className = 'xse-input'; box.spellcheck = false; box.setAttribute('aria-label', 'Ячейка ' + letter(m[1]) + (m[0] + 1));
+    box.className = 'xse-input'; box.spellcheck = false; box.maxLength = bar.maxLength; box.setAttribute('aria-label', 'Ячейка ' + letter(m[1]) + (m[0] + 1));
     var orig = editText(cellAt(m[0], m[1]));
     box.value = text != null ? text : orig;
     var tr = td.getBoundingClientRect(), gr = grid.getBoundingClientRect();

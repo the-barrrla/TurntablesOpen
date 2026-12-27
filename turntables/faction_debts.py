@@ -53,7 +53,7 @@ def install(a):
         fac.add_event(f, "debt", f"{f.face if open_ else f.name}. {text}", why=text, show="all" if open_ else "none", snap=snap, data={"text": text})
 
     def act_debt(f, form):
-        db, what, side = get_db(), words(form.get("what"), 160), form.get("side") if form.get("side") in SIDES else "they"
+        db, what, side = get_db(), words(form.get("what"), 200), form.get("side") if form.get("side") in SIDES else "they"
         if not what:
             raise fac.Stop("Впишите, в чём долг.")
         shown = int(form.get("shown") == "1")
@@ -106,7 +106,7 @@ def install(a):
             if r["asked"]:
                 raise fac.Stop("Об этом уже попросили.")
             who = fac.hero(f.cid, mine[0])["name"] if len(mine) == 1 else a.current_user()["username"]
-            note = words(request.form.get("note"), 160)
+            note = words(request.form.get("note"), 200)
             get_db().execute("UPDATE faction_debts SET asked = ?, note = ? WHERE id = ?", (who, note, did))
             a.notify_admins(f"{who}: просит вернуть долг. {f.name}: {r['what']}" + (f". «{note}»" if note else ""), url_for("faction", fid=fid), f.cid)
             return "Мастер ответит"

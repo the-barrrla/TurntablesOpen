@@ -45,7 +45,7 @@ def _int(v, lo=-9999, hi=10**12):
         return None
 
 
-def _s(v, n=120):
+def _s(v, n=150):
     return " ".join(str(v or "").split())[:n]
 
 
@@ -54,7 +54,7 @@ def clean(raw):
     for m in (raw if isinstance(raw, list) else [])[:MAX]:
         if not isinstance(m, dict) or m.get("k") not in KINDS:
             continue
-        x = {"id": _s(m.get("id"), 12) or secrets.token_hex(3), "k": m["k"], "t": _s(m.get("t"), 160)}
+        x = {"id": _s(m.get("id"), 12) or secrets.token_hex(3), "k": m["k"], "t": _s(m.get("t"), 200)}
         for key, n in (("src", 40), ("src_name", 60), ("vs", 40), ("vs_name", 60), ("die", 8), ("dt", 120), ("note", 200), ("spell", 80), ("sid", 60),
                        ("sp", 40), ("ci", 80), ("cs", 160), ("rf", 160), ("spd", 8), ("cnd", 20), ("frm", 160), ("me", 160), ("eye", 4), ("pl", 80), ("on", 20), ("dot", 24), ("end", 8), ("sv", 16)):
             if m.get(key):

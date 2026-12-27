@@ -384,7 +384,7 @@ def install(a):
 
     # ------------------------------------------------------------------ действия Мастера
     def act_new(cid, form):
-        key, who, own = form.get("preset") or "", form.get("who") or "", words(form.get("name"), 80)
+        key, who, own = form.get("preset") or "", form.get("who") or "", words(form.get("name"), 100)
         preset, (sort, _, ref) = D.kind(key), who.partition(":")
         ref = int(ref) if ref.isdigit() else 0
         if len(rows(cid)) >= MAX:
@@ -408,13 +408,13 @@ def install(a):
         return "", url_for("patrons", cid=cid, p=pid) + f"#p{pid}"
 
     def act_card(p, form):
-        name, alias = words(form.get("name"), 80) or p["name"], words(form.get("alias"), 80)
+        name, alias = words(form.get("name"), 100) or p["name"], words(form.get("alias"), 100)
         nid = form.get("contact_npc", type=int)
         if nid and npc(p["campaign_id"], nid) is None:
             raise Stop("Такого НПС в кампании нет.")
-        secret = (form.get("secret") or "").strip()[:600]
-        update(p, name=name if p["who"] == "own" else p["name"], alias="" if alias.casefold() == name.casefold() else alias, wants=(form.get("wants") or "").strip()[:400], secret=secret,
-               secret_open=p["secret_open"] if secret == p["secret"] else 0, contact_npc=nid or None, contact_name="" if nid else words(form.get("contact_name"), 80), contact_role=words(form.get("contact_role"), 80))
+        secret = (form.get("secret") or "").strip()[:750]
+        update(p, name=name if p["who"] == "own" else p["name"], alias="" if alias.casefold() == name.casefold() else alias, wants=(form.get("wants") or "").strip()[:500], secret=secret,
+               secret_open=p["secret_open"] if secret == p["secret"] else 0, contact_npc=nid or None, contact_name="" if nid else words(form.get("contact_name"), 100), contact_role=words(form.get("contact_role"), 100))
         if form.get("feuds") and p["kind"] != "self":
             feuds_set(p, form.getlist("foe", type=int))
         return "Сохранено"
@@ -466,7 +466,7 @@ def install(a):
     def act_end(p, form):
         if p["status"] != "active":
             raise Stop("Служба уже окончена.")
-        how, why = form.get("how") if form.get("how") in D.ENDS else "left", words(form.get("why"), 200)
+        how, why = form.get("how") if form.get("how") in D.ENDS else "left", words(form.get("why"), 240)
         delta, extra = form.get("delta", type=int) or 0, ""
         if delta and p["kind"] != "self":
             try:
@@ -499,7 +499,7 @@ def install(a):
         return "Убран"
 
     def act_perk(p, form):
-        got, k, t = p["gives"], form.get("k") if form.get("k") in D.PERKS else "other", words(form.get("t"), 200)
+        got, k, t = p["gives"], form.get("k") if form.get("k") in D.PERKS else "other", words(form.get("t"), 240)
         old = next((x for x in got if x["id"] == form.get("perk", type=int)), None)
         if form.get("del"):
             store_gives(p, [x for x in got if x is not old])
@@ -585,12 +585,12 @@ def install(a):
         d = form.get("delta", type=int) or 0
         if not d:
             raise Stop("Выберите, на сколько изменить.")
-        return move_trust(p, max(-3, min(3, d)), words(form.get("why"), 200), form.get("show"))
+        return move_trust(p, max(-3, min(3, d)), words(form.get("why"), 240), form.get("show"))
 
     def act_task(p, form):
         """Поручение: задание в журнале отряда и, если надо, черновик договора найма."""
-        db, cid, title = get_db(), p["campaign_id"], words(form.get("title"), 160)
-        cond, reward, n = words(form.get("cond"), 300), words(form.get("reward"), 120), form.get("days", type=int) or 0
+        db, cid, title = get_db(), p["campaign_id"], words(form.get("title"), 200)
+        cond, reward, n = words(form.get("cond"), 360), words(form.get("reward"), 150), form.get("days", type=int) or 0
         if p["status"] != "active":
             raise Stop("Сначала примите отряд на службу.")
         if not title:
@@ -615,7 +615,7 @@ def install(a):
             gives = [{"id": "g1", "t": prize}] if prize else []
             takes = [{"id": f"t{i}", "t": t} for i, t in enumerate((x for x in (title, cond) if x), 2)]
             ct = db.execute("INSERT INTO contracts (campaign_id, look, title, party, term_kind, term_days, data, created_at, updated_at) VALUES (?, 'hire', ?, ?, ?, ?, ?, ?, ?)",
-                            (cid, title[:80], "" if hush else name[:80], "days" if n else "none", n, json.dumps({"intro": "", "breach": "", "gives": gives, "takes": takes, "fine": [], "nid": 3}, ensure_ascii=False), a.now(), a.now())).lastrowid
+                            (cid, title[:100], "" if hush else name[:100], "days" if n else "none", n, json.dumps({"intro": "", "breach": "", "gives": gives, "takes": takes, "fine": [], "nid": 3}, ensure_ascii=False), a.now(), a.now())).lastrowid
             url = url_for("contract", ct_id=ct)
         db.execute("INSERT INTO group_patron_tasks (campaign_id, patron_id, thread_id, contract_id, against, due, reward_cp, reward) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (cid, p["id"], tid, ct, foes_from(p, form), due, cp, reward))
         a.journal_event(cid, f"новое поручение: «{title}»", tid)
@@ -638,7 +638,7 @@ def install(a):
         if t is None or t["status"] == "open" or t["settled"] == t["status"]:
             raise Stop("На это поручение вы уже ответили.")
         db, cid, out = get_db(), p["campaign_id"], []
-        why, show = words(form.get("why"), 200), form.get("show")
+        why, show = words(form.get("why"), 240), form.get("show")
         show2 = form.get("show2") if form.get("show2") in SHOWS else "none"        # о недовольных отряд узнаёт, только если Мастер так решил
         snap = a.Snapshot().row("group_patron_tasks", t["id"])
         db.execute("UPDATE group_patron_tasks SET settled = ? WHERE id = ?", (t["status"], t["id"]))

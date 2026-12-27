@@ -114,7 +114,7 @@ def _spec(v, errs, cur):
     ids, out, names = set(), [], set()
     taken |= {int(o["id"][1:]) for o in raw if isinstance(o.get("id"), str) and re.fullmatch(r"s\d{1,4}", o["id"])}
     for o in raw:
-        name, note = hb._line(o.get("name"), 120), hb._line(o.get("note"), 300)
+        name, note = hb._line(o.get("name"), 150), hb._line(o.get("note"), 360)
         grants = hb._grants(o.get("grants"), errs, "spec")
         if not name:
             if note or grants["fixed"] or grants["choices"]:
@@ -133,7 +133,7 @@ def _spec(v, errs, cur):
         return dict(NO_SPEC, options=[])
     if len(out) == 1:
         errs.append(("spec", "Нужны хотя бы два варианта — иначе выбирать не из чего"))
-    return {"label": hb._line(v.get("label"), 60) or "Специализация", "required": bool(v.get("required")),
+    return {"label": hb._line(v.get("label"), 75) or "Специализация", "required": bool(v.get("required")),
             "count": hb._int(v.get("count"), 1, len(out), 1), "options": out}
 
 
@@ -154,14 +154,14 @@ def _kit(v, errs, grants):
     for it in hb._list(v.get("items"), 40):
         if not isinstance(it, dict):
             continue
-        qty, note = hb._int(it.get("qty"), 1, 999, 1), hb._line(it.get("note"), 300)
+        qty, note = hb._int(it.get("qty"), 1, 999, 1), hb._line(it.get("note"), 360)
         if it.get("pick"):
             if it["pick"] in picks:
                 items.append({"id": "", "name": "", "qty": 1, "note": "", "pick": it["pick"]})
             else:
                 errs.append(("kit", "«Инструмент по выбору героя»: в блоке «Владения и языки» нет такого выбора инструмента"))
             continue
-        name = hb._line(it.get("name"), 120)
+        name = hb._line(it.get("name"), 150)
         if not name:
             if note:
                 errs.append(("kit", "У стартовой вещи нет названия"))
@@ -182,11 +182,11 @@ def clean(raw, errs, grants, cur):
     raw = {**{k: cur[k] for k in FIELDS}, **raw}
     magic = []
     for r in hb._list(raw["magic"], 30):
-        if not isinstance(r, dict) or not hb._line(r.get("spell"), 100):
+        if not isinstance(r, dict) or not hb._line(r.get("spell"), 120):
             continue
         en = hb._spell_en(r["spell"])
         if not en:
-            errs.append(("magic", f"Нет заклинания «{hb._line(r['spell'], 100)}» — выберите из подсказок"))
+            errs.append(("magic", f"Нет заклинания «{hb._line(r['spell'], 120)}» — выберите из подсказок"))
             continue
         magic.append({"lvl": hb._int(r.get("lvl"), 1, 20, 1), "spell": hb._spell_ru(en), "way": _one(r.get("way"), WAYS, "long")})
     spells = []

@@ -201,11 +201,11 @@
     <div class="row res-actions trk-extra">
       {% if tv.presets_missing %}<button type="button" class="btn btn-small btn-ghost" data-op="res_presets" title="{{ tv.presets_missing|join(', ') }}">+ Ресурсы класса: {{ tv.presets_missing|join(', ') }}</button>{% endif %}
       <details class="trk-more">
-        <summary class="btn btn-small btn-ghost">+ Свой ресурс</summary>
+        <summary class="btn btn-small btn-ghost">{{ icon('u-plus') }} Свой ресурс</summary>
         <form method="post" action="{{ url }}" class="row ctl-row res-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="op" value="res_add">
-          <input name="name" placeholder="Название, напр. Зелье лечения" maxlength="60" required class="grow" aria-label="Название ресурса"
+          <input name="name" placeholder="Название, напр. Зелье лечения" maxlength="75" required class="grow" aria-label="Название ресурса"
                  data-suggest="res" data-suggest-list="res-suggest-data" autocomplete="off">{# список — в party.html (resource_help.suggestions) #}
           <input name="max" type="number" min="1" max="999" value="1" inputmode="numeric" aria-label="Максимум" class="mini">
           <select name="reset" aria-label="Когда восстанавливается">
@@ -244,7 +244,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="op" value="ac_add">
       <label>Эффект<select name="ac_key">{% for key, spec in tv.ac_specs.items() %}<option value="{{ key }}">{{ spec[0] }}</option>{% endfor %}</select></label>
       <label>Выпавший или иной бонус<input type="number" name="value" min="-20" max="30" value="0"></label>
-      <label>Источник другого бонуса<input name="label" maxlength="120" placeholder="Название умения или предмета"></label>
+      <label>Источник другого бонуса<input name="label" maxlength="150" placeholder="Название умения или предмета"></label>
       <label>Раунды (пусто = по правилу, 0 = вручную)<input type="number" name="rounds" min="0" max="99999"></label>
       <div class="row">
         <button class="btn">Включить</button>
@@ -261,7 +261,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="op" value="conc_start">
       {% if tv.conc_choices %}<label class="conc-f-wide">Из листа {{ conc_pick(tv.conc_choices, 'spell', 'rounds') }}</label>{% endif %}
-      <label>На чём<input name="spell" placeholder="{{ 'или впишите своё' if tv.conc_choices else 'Заклинание или умение' }}" required maxlength="80"></label>
+      <label>На чём<input name="spell" placeholder="{{ 'или впишите своё' if tv.conc_choices else 'Заклинание или умение' }}" required maxlength="100"></label>
       <label>Раунды<input name="rounds" type="number" min="1" placeholder="—" inputmode="numeric"></label>
       {% if tv.conc_choices %}<p class="muted small conc-f-wide">Заклинания, умения и предметы — из листа; длительность заклинаний подставится сама (1 минута = 10 раундов).</p>{% endif %}
       <div class="row conc-f-wide">

@@ -113,7 +113,7 @@ SPEC_KEYS = ("id", "name", "kind", "ab", "dc", "dice", "half", "conds", "mins", 
 def clean(p):
     """Действие яда (или жала существа) с проверенными полями — из формы Мастера, предмета или разбора статблока."""
     out = {k: p[k] for k in SPEC_KEYS if p.get(k) not in (None, "", [], False)}
-    out["name"] = " ".join(str(p.get("name") or "Яд").split())[:60]
+    out["name"] = " ".join(str(p.get("name") or "Яд").split())[:75]
     out["ab"] = p.get("ab") if p.get("ab") in AB_GEN else "con"
     try:
         out["dc"] = max(1, min(40, int(p.get("dc") or 10)))

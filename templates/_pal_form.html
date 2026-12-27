@@ -9,7 +9,7 @@
 
   {% if not npc %}
   <div class="pal-2">
-    <label>Имя<input name="name" maxlength="80" value="{{ name }}" required></label>
+    <label>Имя<input name="name" maxlength="100" value="{{ name }}" required></label>
     <label>Кампания<select name="campaign">{% for c in camps %}<option value="{{ c.id }}"{{ ' selected' if c.id == cid }}>{{ campaign_title(c) }}</option>{% endfor %}</select></label>
   </div>
   {% endif %}

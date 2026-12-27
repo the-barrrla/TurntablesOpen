@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS name_veils (            -- есть строка — 
 """
 BLANK = {"torn": "Неизвестная карта", "map": "Неизвестная карта", "field": "Неизвестное место", "book": "Книга без названия"}
 HOME = {"torn": "torn_maps", "map": "campaign_maps", "book": "books"}
-NAME_MAX = 80
+NAME_MAX = 100
 
 
 def upgrade(db):

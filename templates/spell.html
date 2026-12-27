@@ -9,7 +9,7 @@
 <article class="card spell-page">
   {{ media_box('ref:spells:' ~ sp.id, cls='md-float') }}
   {{ changed_tag('p:' ~ sp.id) }}
-  <h1>{{ '★ ' if sp.own }}{{ sp.name }}{% if sp.en %} <span class="muted small">[{{ sp.en }}]</span>{% endif %}</h1>
+  <h1>{{ sp.name }}{% if sp.en %} <span class="muted small">[{{ sp.en }}]</span>{% endif %}{% if sp.own %} <span class="hb-mark hb-mark-own">своё</span>{% endif %}</h1>
   <p class="muted">{{ sp|spell_book }}, {{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}, {{ sp.school|lower }}{% if sp.ritual or sp.concentration %}; {{ ['ритуал' if sp.ritual, 'концентрация' if sp.concentration]|select|join(', ') }}{% endif %}</p>
   {{ hb_closed(hb) }}
   <p><i>{{ sp.summary }}</i></p>

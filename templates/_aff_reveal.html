@@ -8,7 +8,7 @@
     <fieldset class="aff-f"><legend>Что рассказать</legend>
       <div class="aff-grid">{% for k, t, text, on in told %}{{ ap.opt('tell_' ~ k, t, text, x.d.told[k] if x.d.told is defined and k in x.d.told else on and x.d.told is not defined, show=k) }}{% endfor %}</div>
     </fieldset>
-    <label class="aff-f"><span>Ваши слова (можно не писать)</span><input name="words" maxlength="300" autocomplete="off" value="{{ x.d.words or '' }}" data-aff-mirror="words"></label>
+    <label class="aff-f"><span>Ваши слова (можно не писать)</span><input name="words" maxlength="360" autocomplete="off" value="{{ x.d.words or '' }}" data-aff-mirror="words"></label>
     <div class="aff-foot"><button class="btn">Раскрыть</button><button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
   </div>
   <aside class="aff-prev">

@@ -3,13 +3,13 @@
 {% set go = trap_go(rec.camp) if rec.pens else none %}
 {% macro trap_card(t) %}
 <div class="ref-card trp-card{{ ' is-own' if t.own }}">
-  <p class="ref-card-h"><b>{{ t.name }}</b>{% if rec.pens and (t.own or t.scope) %} <span class="scr-mark">{{ 'ваша' if t.own else 'изменена' }}</span>{% endif %}{% if t.head %} <small class="muted">{{ t.head }}</small>{% endif %}</p>
+  <p class="ref-card-h"><b>{{ t.name }}</b>{% if rec.pens and (t.own or t.scope) %} <span class="scr-mark">{{ 'своё' if t.own else 'изменено' }}</span>{% endif %}{% if t.head %} <small class="muted">{{ t.head }}</small>{% endif %}</p>
   {% if t.rows %}<dl class="ref-mini">{% for name, v in t.rows %}<dt>{{ name }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>{% endif %}
   {% for para in t.text.split('\n') if para %}<p class="small" data-gloss>{{ para|reflinks }}</p>{% endfor %}
   {% if rec.pens %}<div class="trp-acts">
     {% if go %}<button type="button" class="btn btn-small btn-ghost" data-trap-scene="{{ t.put.scene|tojson|forceescape }}">{{ icon('u-eye-off') }} В сцену</button>
     <button type="button" class="btn btn-small btn-ghost" data-trap-field="{{ t.put.field|tojson|forceescape }}">{{ icon('u-grid') }} На поле</button>{% endif %}
-    <button type="button" class="btn btn-small btn-ghost" data-trap-edit="{{ t.key }}" aria-label="Править: {{ t.name }}">{{ icon('u-edit') }} Править</button>
+    <button type="button" class="btn btn-small btn-ghost" data-trap-edit="{{ t.key }}" aria-label="Изменить: {{ t.name }}">{{ icon('u-edit') }} Изменить</button>
   </div>{% endif %}
 </div>
 {% endmacro %}

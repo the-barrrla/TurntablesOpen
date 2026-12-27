@@ -9,7 +9,7 @@
   function ic(n) { return '<svg class="ic" aria-hidden="true"><use href="' + (window.CHAT ? CHAT.icons : '/static/icons.svg') + '#' + n + '"></use></svg>'; }
   function opts(rows, val, first) { return (first == null ? '' : '<option value="">' + esc(first) + '</option>') + rows.map(function (r) { return '<option value="' + esc(r[0]) + '"' + (String(r[0]) === String(val || '') ? ' selected' : '') + '>' + esc(r[1]) + '</option>'; }).join(''); }
   function field(id, label, input, cls) { return '<div class="sgm-f' + (cls ? ' ' + cls : '') + '"><label for="' + id + '">' + label + '</label>' + input + '</div>'; }
-  function text(id, k, p, more) { return '<input id="' + id + '" data-k="' + k + '" value="' + esc(p[k]) + '" ' + (more || '') + '>'; }
+  function text(id, k, p, more) { return '<input id="' + id + '" data-k="' + k + '" value="' + esc(p[k]) + '" ' + (/maxlength/.test(more) ? '' : 'maxlength="240" ') + (more || '') + '>'; }
   function looks(p) { return '<option value="">Как было</option>' + O.looks.map(function (g) { return '<optgroup label="' + esc(g.g) + '">' + opts(g.rows, p.look) + '</optgroup>'; }).join(''); }
 
   /* ---------- картинка и подмога ---------- */
@@ -55,7 +55,7 @@
           field(n + 'r', 'Сопротивление', text(n + 'r', 'res', p, 'data-suggest="dmg" ' + S + ' placeholder="Прежнее, «нет» — убрать"')) + field(n + 'i', 'Иммунитет', text(n + 'i', 'imm', p, 'data-suggest="dmg" ' + S + ' placeholder="Прежний, «нет» — убрать"')) +
           field(n + 'y', 'Уязвимость', text(n + 'y', 'vuln', p, 'data-suggest="dmg" ' + S + ' placeholder="Прежняя, «нет» — убрать"')) + field(n + 'x', 'Иммунитет к состояниям', text(n + 'x', 'cimm', p, 'data-suggest="cond" ' + S + ' placeholder="Прежний, «нет» — убрать"')) +
           (O.music.length ? field(n + 'z', 'Музыка', '<select id="' + n + 'z" data-k="music">' + opts(O.music, p.music, 'Не менять') + '</select>') : '') + '</div>' +
-        [['traits', 'Особенности'], ['actions', 'Действия'], ['legendary', 'Легендарные действия']].map(function (x) { return field(n + x[0], x[1], '<textarea id="' + n + x[0] + '" data-k="' + x[0] + '" rows="2" placeholder="Название: описание. Так же названное заменится, «- Название» — убрать">' + esc(p[x[0]]) + '</textarea>'); }).join('') + '</details>');
+        [['traits', 'Особенности'], ['actions', 'Действия'], ['legendary', 'Легендарные действия']].map(function (x) { return field(n + x[0], x[1], '<textarea id="' + n + x[0] + '" data-k="' + x[0] + '" rows="2" maxlength="7500" data-max-rows="40" placeholder="Название: описание. Так же названное заменится, «- Название» — убрать">' + esc(p[x[0]]) + '</textarea>'); }).join('') + '</details>');
     return li;
   }
   function read(li) {

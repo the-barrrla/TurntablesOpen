@@ -14,7 +14,7 @@
       <label class="rate-opt"><input type="radio" name="mood" value="{{ v }}" {{ 'checked' if picked == v }} required><span class="rate-face">{{ e }}</span><span class="rate-word">{{ w }}</span></label>
       {% endfor %}
     </div>
-    <label>Что запомнилось? <span class="muted small">(необязательно)</span><textarea name="comment" rows="3" maxlength="500" placeholder="Любимый момент, что поправить в следующий раз…">{{ comment or '' }}</textarea></label>
+    <label>Что запомнилось? <span class="muted small">(необязательно)</span><textarea name="comment" rows="3" maxlength="600" placeholder="Любимый момент, что поправить в следующий раз…">{{ comment or '' }}</textarea></label>
     <button class="btn">{{ 'Обновить оценку' if mine else 'Отправить Мастеру' }}</button>
   </form>
 </div>

@@ -14,19 +14,19 @@
 {% if not tv %}<a class="ref-back" href="{{ url_for('ref_section', sec=sec) }}" data-ref-back>← {{ meta.title }}</a>{% endif %}
 {% set sec = rec.sec or sec %}{# раздел самой записи: прежние зелья и посохи — «Снаряжение», хотя открыты в «Магических предметах» #}
 {% if not tv %}{% set hb = hb_state(sec, rid) %}{% set rec_name = rec and record_title_of(sec, rid, rec) %}{% include "_hb_bar.html" %}{% endif %}
-{% if sec == 'classes' and rec and not tv and (rec.c.own or is_admin or forge_changed(rec.c.id)) %}{% set c = rec.c %}<div class="hb-bar{{ ' hb-bar-gm' if is_admin }}">{# свои классы — мастерская: turntables/class_forge.py #}
-  {% if c.own %}<p class="hb-state"><span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Своё Мастера</span>{% if c.off %} <span class="hb-note">в архиве</span>{% endif %}</p>
-  {% elif forge_changed(c.id) %}<p class="hb-state"><span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Изменено Мастером</span> <span class="hb-note">{{ forge_changed(c.id) }}</span></p>{% endif %}
+{% if sec == 'classes' and rec and not tv and (rec.c.own or is_admin or forge_changed(rec.c.id)) %}{% set c = rec.c %}<div class="hb-bar{{ ' hb-bar-gm' if is_admin }}">{# свои классы: turntables/class_forge.py #}
+  {% if c.own %}<p class="hb-state"><span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Своё</span>{% if c.off %} <span class="hb-note">в архиве</span>{% endif %}</p>
+  {% elif forge_changed(c.id) %}<p class="hb-state"><span class="hb-tag hb-tag-edit">{{ icon('u-edit') }} Изменено Мастером</span> <span class="hb-note">{{ forge_changed(c.id) }}</span></p>{% endif %}
   {% if is_admin %}<div class="hb-acts">
     <a class="btn btn-small" href="{{ url_for('forge_edit', rid=c.id) if c.own else url_for('forge_book', cid=c.id) }}">{{ icon('u-edit') }} Изменить</a>
-    <a class="btn btn-small btn-ghost" href="{{ url_for('forge_new', kind='class', like=c.id) }}">{{ icon('u-copy') }} Свой класс на основе</a>
+    <a class="btn btn-small btn-ghost" href="{{ url_for('forge_new', kind='class', like=c.id) }}">{{ icon('u-copy') }} На основе</a>
     <a class="btn btn-small btn-ghost" href="{{ url_for('forge_new', kind='subclass', like=c.id) }}">{{ icon('u-plus') }} Свой подкласс</a>
   </div>{% endif %}
 </div>{% endif %}
 {{ media_box('ref:' ~ sec ~ ':' ~ rid, tv=tv, cls='md-float') }}{# фото справа сверху: turntables/media.py; нет фото — у игроков ничего, у Мастера рамка «+» #}
 
 {% if sec == 'spells' %}{% set sp = rec.sp %}
-  {{ changed_tag('p:' ~ sp.id) }}
+  {% if sp.own and not tv %}<p class="hb-state"><span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Своё</span></p>{% endif %}{{ changed_tag('p:' ~ sp.id) }}
   <p class="ref-kicker">{{ sp|spell_book }}, {{ 'заговор' if sp.level == 0 else sp.level ~ ' круг' }}, {{ sp.school|lower }}{% if sp.ritual or sp.concentration %}; {{ ['ритуал' if sp.ritual, 'концентрация' if sp.concentration]|select|join(', ') }}{% endif %}</p>
   <h2 class="ref-title">{{ sp.name }}{% if sp.en %} <span class="ref-en">{{ sp.en }}</span>{% endif %}</h2>
   {% if rec.banned %}<p class="ref-note ref-note-warn">{{ icon('u-blocked') }} Мастер выключил это заклинание в кампании.</p>{% else %}{{ hb_closed(rec.hb) }}{% endif %}
@@ -42,7 +42,7 @@
   {% set ln = spell_nums_line(rec.nums, sp.level) %}{% if ln or rec.nums.note %}<p class="spell-nums-line ref-nums">{{ icon('u-dice') }} <span>{{ ln }}{% if not rec.checked %} <span class="badge sn-raw">не проверено</span>{% endif %}{% if rec.nums.note %}<span class="sn-note">{{ rec.nums.note }}</span>{% endif %}</span></p>{% endif %}
   <div class="en-desc pre ref-text" data-gloss>{{ sp.desc|spell_desc }}</div>
   {% if sp.higher %}<h3 class="ref-h">На больших уровнях</h3><div class="en-desc pre ref-text" data-gloss>{{ sp.higher|spell_desc }}</div>{% endif %}
-  {% if not tv %}<p class="ref-actions">{% if is_admin %}<button type="button" class="btn btn-small btn-ghost" data-brief-edit="p:{{ sp.id }}">{{ icon('u-edit') }} Изменить</button> {% endif %}<a class="btn btn-small btn-ghost" href="{{ url_for('spell_view', sid=sp.id) }}">Отдельной страницей{{ ' (числа)' if is_admin }}</a></p>{% endif %}
+  {% if not tv %}<p class="ref-actions">{% if is_admin %}<button type="button" class="btn btn-small btn-ghost" data-brief-edit="p:{{ sp.id }}">{{ icon('u-edit') }} Изменить</button> <a class="btn btn-small btn-ghost" href="{{ url_for('own_spell_edit', **{'from': sp.id}) }}">{{ icon('u-copy') }} На основе</a> {% endif %}<a class="btn btn-small btn-ghost" href="{{ url_for('spell_view', sid=sp.id) }}">Отдельной страницей{{ ' (числа)' if is_admin }}</a></p>{% endif %}
 
 {% elif sec == 'classes' %}{% set c = rec.c %}
   <p class="ref-kicker">Кость хитов к{{ c.hit_die }} · {{ c.primary }}</p>
@@ -89,7 +89,7 @@
     {% if is_admin and not tv and (s.own or not c.own) %}<p class="ref-actions">
       {%- if s.own %}<a class="btn btn-small btn-ghost" href="{{ url_for('forge_edit', rid=s.id) }}">{{ icon('u-edit') }} Изменить</a>
       {%- else %}<a class="btn btn-small btn-ghost" href="{{ url_for('forge_book', cid=c.id, sid=s.id) }}">{{ icon('u-edit') }} Изменить</a>
-      <a class="btn btn-small btn-ghost" href="{{ url_for('forge_new', kind='subclass', like=c.id ~ '/' ~ s.id) }}">{{ icon('u-copy') }} Свой на основе</a>{% endif %}</p>{% endif %}
+      <a class="btn btn-small btn-ghost" href="{{ url_for('forge_new', kind='subclass', like=c.id ~ '/' ~ s.id) }}">{{ icon('u-copy') }} На основе</a>{% endif %}</p>{% endif %}
   </details>
   {% endfor %}{% endfor %}
   {% if rec.spells_n and not tv %}<p class="ref-actions"><a class="btn btn-small btn-ghost" href="{{ url_for('ref_section', sec='spells', f='cls:' ~ c.id) }}">{{ icon('u-spell') }} Список заклинаний класса ({{ rec.spells_n }})</a></p>{% endif %}
@@ -246,15 +246,15 @@
 
 {% elif sec == 'rules' %}{% set s = rec.s %}
   <p class="ref-kicker">{{ icon(s.icon) }} Ширма · {{ rec.group }}{% if s.own and s.gm and not tv %} <span class="scr-mark">{{ icon('u-eye-off') }} видите только вы</span>{% endif %}</p>
-  <h2 class="ref-title">{{ s.title }}{% if s.own and rec.pens %} <button type="button" class="brf-pen scr-pen" data-scr-own-id="{{ s.own }}" aria-label="Править раздел" data-tip="Править раздел">{{ icon('u-edit') }}</button>{% endif %}</h2>
+  <h2 class="ref-title">{{ s.title }}{% if s.own and rec.pens %} <button type="button" class="brf-pen scr-pen" data-scr-own-id="{{ s.own }}" aria-label="Изменить раздел" data-tip="Изменить раздел">{{ icon('u-edit') }}</button>{% endif %}</h2>
   {% if rec.notes or rec.lines %}
   <div class="ref-camp">
     <p class="ref-camp-h">{{ icon('u-flag') }} Хоумрулы и правила этой кампании{% if rec.camp %} («{{ rec.camp.name }}»){% endif %}</p>
     <ul>{% for text, home in rec.notes %}<li>{% if home %}<span class="ref-home-badge">хоумрул</span> {% endif %}{{ text }}</li>{% endfor %}
-      {%- for x in rec.lines %}<li class="scr-line"><span class="ref-home-badge">хоумрул</span> <span data-gloss>{{ x.html }}</span>{% if rec.pens %}{% if x.gm %} <span class="scr-mark">{{ icon('u-eye-off') }} видите только вы</span>{% endif %} <button type="button" class="brf-pen scr-pen" data-scr-own-id="{{ x.id }}" aria-label="Править хоумрул" data-tip="Править хоумрул">{{ icon('u-edit') }}</button>{% endif %}</li>{% endfor %}</ul>
-    {% if rec.pens %}<button type="button" class="btn btn-small btn-ghost scr-add" data-scr-own="rule" data-sec="{{ s.id }}">{{ icon('u-plus') }} Хоумрул</button>{% endif %}
+      {%- for x in rec.lines %}<li class="scr-line"><span class="ref-home-badge">хоумрул</span> <span data-gloss>{{ x.html }}</span>{% if rec.pens %}{% if x.gm %} <span class="scr-mark">{{ icon('u-eye-off') }} видите только вы</span>{% endif %} <button type="button" class="brf-pen scr-pen" data-scr-own-id="{{ x.id }}" aria-label="Изменить хоумрул" data-tip="Изменить хоумрул">{{ icon('u-edit') }}</button>{% endif %}</li>{% endfor %}</ul>
+    {% if rec.pens %}<button type="button" class="btn btn-small btn-ghost scr-add" data-scr-own="rule" data-sec="{{ s.id }}">{{ icon('u-plus') }} Новый хоумрул</button>{% endif %}
   </div>
-  {% elif rec.pens and not s.own %}<p class="scr-add-row"><button type="button" class="btn btn-small btn-ghost scr-add" data-scr-own="rule" data-sec="{{ s.id }}">{{ icon('u-plus') }} Хоумрул</button></p>
+  {% elif rec.pens and not s.own %}<p class="scr-add-row"><button type="button" class="btn btn-small btn-ghost scr-add" data-scr-own="rule" data-sec="{{ s.id }}">{{ icon('u-plus') }} Новый хоумрул</button></p>
   {% endif %}
   <div class="rt ref-text ref-rules" data-gloss>
   {% for p in rec.parts %}{% set pen = rec.pens and not p.auto %}
@@ -272,7 +272,7 @@
     <tbody>{% for l in rows %}<tr><td>{% if tv %}{{ l.name }}{% else %}<a href="{{ url_for('ref_section', sec='languages', rid=l.id) }}">{{ l.name }}</a>{% endif %}</td>
       <td>{{ l.who or l.auto or '—' }}</td><td{% if not l.script %} class="ref-lang-no"{% endif %}>{{ l.script or '—' }}</td></tr>{% endfor %}</tbody></table></div>
   {% endfor %}
-  {% if is_admin and not tv %}<p class="ref-actions"><a class="btn btn-small btn-ghost" href="{{ url_for('hb_lang_table') }}">{{ icon('u-edit') }} Править таблицу</a></p>{% endif %}
+  {% if is_admin and not tv %}<p class="ref-actions"><a class="btn btn-small btn-ghost" href="{{ url_for('hb_lang_table') }}">{{ icon('u-edit') }} Изменить таблицу</a></p>{% endif %}
   {% endif %}
   {% if rec.tools %}{# инструменты со Сл и владельцами: turntables/tool_uses.py #}
   <div class="table-wrap"><table class="table tlu-table">
@@ -329,7 +329,7 @@
         </div>
         <form class="ref-fold-new" data-ref-fold-new>
           <button type="button" class="ref-fold ref-fold-add" data-ref-fold-add>{{ icon('u-plus') }}<span>Новая папка</span></button>
-          <span class="ref-fold-in" data-ref-fold-in hidden><input data-ref-fold-name maxlength="60" placeholder="Название папки" aria-label="Название новой папки" autocomplete="off"><button class="btn btn-small">Создать</button></span>
+          <span class="ref-fold-in" data-ref-fold-in hidden><input data-ref-fold-name maxlength="75" placeholder="Название папки" aria-label="Название новой папки" autocomplete="off"><button class="btn btn-small">Создать</button></span>
         </form>
         <button type="button" class="ref-unstar" data-ref-unstar>Убрать из закладок</button>
       </div>
@@ -342,7 +342,7 @@
   <form class="ref-report" id="ref-report-0" method="post" action="{{ url_for('ref_report') }}" data-ref-report hidden>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="sec" value="{{ sec }}"><input type="hidden" name="rid" value="{{ rid }}">
     <label for="ref-report-t">Что не так в этой карточке?</label>
-    <textarea id="ref-report-t" name="text" rows="2" maxlength="400" required placeholder="Например: «урон должен быть 2к6, а не 1к6»"></textarea>
+    <textarea id="ref-report-t" name="text" rows="2" maxlength="500" required placeholder="Например: «урон должен быть 2к6, а не 1к6»"></textarea>
     <p class="ref-report-foot"><span class="muted small">Сообщение придёт Мастеру в «На решение».</span>
       <button class="btn btn-small">Отправить Мастеру</button></p>
     <p class="ref-report-done small" data-ref-report-st aria-live="polite"></p>

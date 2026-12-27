@@ -53,7 +53,7 @@ def _hex(v):
 
 
 def _clean(d, mid):
-    m = {"id": mid, "name": str(d.get("name") or "Луна")[:40], "cycle": max(float(SHORT), min(float(LONG), float(d["cycle"]))), "full": float(d["full"]),
+    m = {"id": mid, "name": str(d.get("name") or "Луна")[:50], "cycle": max(float(SHORT), min(float(LONG), float(d["cycle"]))), "full": float(d["full"]),
          "nights": 3 if d.get("nights") == 3 else 1, "warn": max(0, min(30, int(d.get("warn", WARN)))), "color": _hex(d.get("color")), "shade": _hex(d.get("shade")), "gm": int(bool(d.get("gm")))}
     return dict(m, shift=float(d["shift"])) if d.get("shift") is not None else m
 
@@ -286,7 +286,7 @@ def install(a):
             return None, f"До полнолуния — от 0 дней и меньше круга, {show(cycle)}."
         else:          # поле не трогали — луна стоит на месте, а не уезжает на округление
             full = old["full"] if old and cycle == old["cycle"] and days == left(old, t) else base(t) + days
-        m = {"name": " ".join((f.get("name") or "").split())[:40] or "Луна", "cycle": cycle, "full": full, "nights": 3 if f.get("nights") == "3" else 1,
+        m = {"name": " ".join((f.get("name") or "").split())[:50] or "Луна", "cycle": cycle, "full": full, "nights": 3 if f.get("nights") == "3" else 1,
              "warn": max(0, min(30, warn if warn is not None else WARN)), "color": _hex(f.get("color")), "shade": _hex(f.get("shade")), "gm": int(f.get("gm") == "1")}
         return dict(m, shift=sh) if by == "shift" else m, ""
 

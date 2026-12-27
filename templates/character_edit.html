@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Персонаж: ' ~ ch.name if ch else 'Новый персонаж' }}{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}"><link rel="stylesheet" href="{{ asset('packs.css') }}"><link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('homebrew.css') }}"><link rel="stylesheet" href="{{ asset('ref-peek.css') }}"><link rel="stylesheet" href="{{ asset('hero-gifts.css') }}"><link rel="stylesheet" href="{{ asset('passed-levels.css') }}">{% endblock %}
+{% from "_portrait_edit.html" import portrait_edit %}
 {# Раздел-карточка: значок, название, краткий итог выбора, состояние и стрелка раскрытия #}
 {% macro sec(key, title, ic, hint='', hidden=False, help='', more='') %}
 <section class="acc-item" data-sec="{{ key }}" id="sec-{{ key }}"{{ ' hidden' if hidden }}>
@@ -65,44 +66,18 @@
 
     <div class="cw-main">
       <div class="cw-hero">
-        <div class="cw-avatar" id="cw-avatar" data-has="{{ 1 if ch and ch.portrait else 0 }}" data-orig="{{ url_for('portrait_file', name=portrait_orig(ch.portrait)) if ch and ch.portrait else '' }}" data-fallback="{{ url_for('portrait_file', name=ch.portrait) if ch and ch.portrait else '' }}" data-crop-saved="{{ ch.portrait_crop if ch else '' }}" data-id="{{ ch.id if ch else 0 }}">
-          <label class="portrait-pick pframe" title="Портрет: JPG, PNG, WebP или GIF до {{ portrait_mb }} МБ">
-            {% if ch and ch.portrait %}<img id="portrait-preview" src="{{ url_for('portrait_file', name=ch.portrait) }}" alt="">{% else %}<span id="portrait-preview" class="portrait-empty">{{ icon('u-portrait') }}<small>Загрузить портрет</small></span>{% endif %}
-            <span class="pp-cap">{{ icon('u-portrait') }} {{ 'Сменить' if ch and ch.portrait else 'Выбрать файл' }}</span>
-            <input type="file" name="portrait" data-drop-target="Портрет героя|откроется кадрирование|u-user" id="f-portrait" accept="image/*" hidden data-crop data-crop-shapes data-crop-preview="#portrait-preview" data-max-mb="{{ portrait_mb }}">
-          </label>
-          <input type="hidden" name="portrait_mask" id="f-pmask" value="{{ ch.portrait_mask if ch else -1 }}">
-          <input type="hidden" name="portrait_delete" id="f-pdel" value="">
-          <div class="pseg cw-pseg" role="group" aria-label="Портрет" hidden>
-            <button type="button" class="pseg-btn" id="pa-crop" data-recrop="" data-crop-shapes data-crop-form="charform" data-crop-preview="#portrait-preview" title="Подвинуть и приблизить кадр">{{ icon('u-move') }}<span>Кадр</span></button>
-            <button type="button" class="pseg-btn" id="pa-shape" title="Выбрать форму края">{{ icon('u-shape') }}<span>Форма</span></button>
-            <button type="button" class="pseg-btn pseg-danger" id="pa-del" title="Удалить портрет" aria-label="Удалить портрет">{{ icon('u-trash') }}</button>
-          </div>
-          <template id="portrait-empty-tpl"><span id="portrait-preview" class="portrait-empty">{{ icon('u-portrait') }}<small>Загрузить портрет</small></span></template>
-          <dialog class="modal shape-dialog" id="shape-dialog" aria-labelledby="shape-title" closedby="any">
-            <div class="shape-head">
-              <div><h2 id="shape-title">Форма края</h2><p class="muted small">Клякса подобрана автоматически, можно выбрать другую или рамку.</p></div>
-              <button type="button" class="shape-x" data-close-dialog aria-label="Закрыть">×</button>
-            </div>
-            <div class="seg shape-tabs" role="group" aria-label="Кляксы или рамки">
-              <button type="button" data-shape-tab="blob" aria-pressed="true">Кляксы</button>
-              <button type="button" data-shape-tab="frame" aria-pressed="false">Рамки</button>
-            </div>
-            <div class="shape-grid" id="shape-grid" data-shape-set="blob" role="radiogroup" aria-label="Кляксы"></div>
-            <div class="shape-grid shape-frames" id="frame-grid" data-shape-set="frame" role="radiogroup" aria-label="Рамки" hidden></div>
-          </dialog>
-        </div>
+        {{ portrait_edit(ch, 'Портрет героя', portrait_mb) }}
         <div class="cw-fields">
           <div class="name-field" id="name-field">
             <label for="f-name">Имя персонажа</label>
             <div class="name-row">
-              <input name="name" id="f-name" maxlength="80" value="{{ form.name }}" placeholder="Как зовут героя?" autocomplete="off"{{ '' if ch else ' autofocus' }}>
+              <input name="name" id="f-name" maxlength="100" value="{{ form.name }}" placeholder="Как зовут героя?" autocomplete="off"{{ '' if ch else ' autofocus' }}>
               <button type="button" class="btn btn-ghost rnd-btn" id="rnd-name" title="Случайное имя" aria-label="Случайное имя">{{ icon('u-dice') }}</button>
             </div>
             <select id="name-style" class="name-style" aria-label="Какие имена предлагать"><option value="">имена: по расе</option></select>
           </div>
           <div class="cw-grid">
-            <label class="age-field">Возраст <input data-bind="age" maxlength="40" placeholder="напр. 27"></label>
+            <label class="age-field">Возраст <input data-bind="age" maxlength="50" placeholder="напр. 27"></label>
             <label>Кампания
               <select name="campaign_id" id="f-campaign"{{ ' disabled' if lock }}>
                 {% for c in campaigns %}<option value="{{ c.id }}" {{ 'selected' if c.id == form.campaign_id }} {{ 'disabled' if c.id in (heroes_full or {}) and c.id != form.campaign_id }}>{{ campaign_title(c) }}{{ ' (мест нет)' if c.id in (heroes_full or {}) }}</option>{% endfor %}
@@ -217,8 +192,8 @@
               <div id="prof-own-lists"></div>
             </section>
             <details class="more"><summary>Свои и прежние текстовые записи</summary>
-              <label>Записи о языках <textarea rows="2" data-bind="languages" placeholder="Особые условия и языки вашей кампании"></textarea></label>
-              <label>Записи о владениях <textarea rows="2" data-bind="proficiencies"></textarea></label>
+              <label>Записи о языках <textarea rows="2" data-bind="languages" maxlength="2400" placeholder="Особые условия и языки вашей кампании"></textarea></label>
+              <label>Записи о владениях <textarea rows="2" data-bind="proficiencies" maxlength="2400"></textarea></label>
             </details>
           {% endcall %}
           {% call sec('gifts', 'Дать или убрать', 'u-hand', 'Сопротивления, заклинания расы и боевой стиль — только у этого героя. Раса, класс и другие герои остаются как были.' ~ ('' if is_admin else ' Если вы что-то уберёте или вернёте убранное Мастером, он увидит и решит; дать может только он.')) %}
@@ -286,7 +261,7 @@
             </div>
             <div id="pk-spells"><p class="muted center">Загрузка списка заклинаний…</p></div>
             <p class="muted small tip-line">Чего нет в списке, можно записать в поле ниже. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>В списке {{ spell_count }} заклинаний. У заклинаний из открытых правил (SRD 5.1) полное описание на английском, у остальных только параметры и ссылка на dnd.su.</span></span></p>
-            <label>Прочие заклинания и заметки <textarea rows="4" data-bind="spells" placeholder="Заклинания не из списка, свитки, заметки о магии и т.п."></textarea></label>
+            <label>Прочие заклинания и заметки <textarea rows="4" data-bind="spells" maxlength="6000" placeholder="Заклинания не из списка, свитки, заметки о магии и т.п."></textarea></label>
           {% endcall %}
           {% call sec('infusions', 'Инфузии', 'u-gear', '', True) %}
             <p class="muted small" id="inf-note"></p>
@@ -302,7 +277,7 @@
             <div class="hint" id="hint-equip"></div>
             {% if not ch %}<p class="hint gold-note" id="gold-note" hidden></p><div id="starting-equipment"></div>{% endif %}
             <label for="f-equipment">Дополнительные записи о снаряжении</label>
-            <textarea rows="8" data-bind="equipment" id="f-equipment"></textarea>
+            <textarea rows="8" data-bind="equipment" maxlength="6000" id="f-equipment"></textarea>
           {% endcall %}
           {% call sec('combat', 'Хиты и класс доспеха', 'u-shield', 'Оба поля можно оставить пустыми. Тогда хиты посчитаются сами, а класс доспеха на листе будет по надетым вещам.') %}
             <div class="row">
@@ -332,30 +307,30 @@
           {% call sec('personality', 'Личность', 'u-heart', 'Черты, идеалы, привязанности и слабости: четыре строки, по которым играют героя за столом.') %}
             <div class="sec-tools">{{ rnd('personality', 'Случайная личность') }}</div>
             <div class="pers-grid">
-              <label>Черты характера <textarea rows="2" data-bind="personality.traits"></textarea></label>
-              <label>Идеалы <textarea rows="2" data-bind="personality.ideals"></textarea></label>
-              <label>Привязанности <textarea rows="2" data-bind="personality.bonds"></textarea></label>
-              <label>Слабости <textarea rows="2" data-bind="personality.flaws"></textarea></label>
+              <label>Черты характера <textarea rows="2" data-bind="personality.traits" maxlength="2400"></textarea></label>
+              <label>Идеалы <textarea rows="2" data-bind="personality.ideals" maxlength="2400"></textarea></label>
+              <label>Привязанности <textarea rows="2" data-bind="personality.bonds" maxlength="2400"></textarea></label>
+              <label>Слабости <textarea rows="2" data-bind="personality.flaws" maxlength="2400"></textarea></label>
             </div>
           {% endcall %}
           {% call sec('appearance', 'Внешность', 'u-portrait', 'Для красоты и отыгрыша, на правила не влияет.') %}
             <div class="sec-tools">{{ rnd('appearance', 'Случайная внешность') }}</div>
             <div class="app-grid">
               <label>Пол <select data-bind="appearance.gender"><option value="">—</option><option>мужской</option><option>женский</option></select></label>
-              <label>Рост <input data-bind="appearance.height" maxlength="40" placeholder="175 см"></label>
-              <label>Вес <input data-bind="appearance.weight" maxlength="40" placeholder="70 кг"></label>
-              <label>Глаза <input data-bind="appearance.eyes" maxlength="60"></label>
-              <label>Волосы <input data-bind="appearance.hair" maxlength="60"></label>
-              <label>Кожа <input data-bind="appearance.skin" maxlength="60"></label>
+              <label>Рост <input data-bind="appearance.height" maxlength="50" placeholder="175 см"></label>
+              <label>Вес <input data-bind="appearance.weight" maxlength="50" placeholder="70 кг"></label>
+              <label>Глаза <input data-bind="appearance.eyes" maxlength="75"></label>
+              <label>Волосы <input data-bind="appearance.hair" maxlength="75"></label>
+              <label>Кожа <input data-bind="appearance.skin" maxlength="75"></label>
             </div>
-            <label>Особые приметы и общее описание <textarea rows="4" data-bind="appearance.description"></textarea></label>
+            <label>Особые приметы и общее описание <textarea rows="4" data-bind="appearance.description" maxlength="3600"></textarea></label>
           {% endcall %}
           {% call sec('backstory', 'Своя предыстория', 'u-quill', 'История героя своими словами: откуда он, что с ним было до начала приключений, чего он хочет. Ни на что в правилах не влияет.') %}
-            <textarea rows="12" data-bind="backstory" aria-label="История героя"></textarea>
+            <textarea rows="12" data-bind="backstory" maxlength="30000" aria-label="История героя"></textarea>
           {% endcall %}
           {% call sec('features', 'Умения и заметки', 'u-edit') %}
-            <label>Выбранные умения (боевой стиль, избранный враг, компетентность и т.п.) <textarea rows="5" data-bind="features"></textarea></label>
-            <label>Заметки <textarea rows="5" data-bind="notes"></textarea></label>
+            <label>Выбранные умения (боевой стиль, избранный враг, компетентность и т.п.) <textarea rows="5" data-bind="features" maxlength="10000"></textarea></label>
+            <label>Заметки <textarea rows="5" data-bind="notes" maxlength="10000"></textarea></label>
           {% endcall %}
         </div>
       </div>
@@ -2245,61 +2220,5 @@
   })();
 })();
 </script>
-<script>
-(() => {
-  const box = document.getElementById('cw-avatar'); if (!box) return;
-  const inp = document.getElementById('f-portrait'), mk = document.getElementById('f-pmask'), del = document.getElementById('f-pdel'),
-        seg = box.querySelector('.cw-pseg'), cap = box.querySelector('.pp-cap'), cropBtn = document.getElementById('pa-crop'),
-        dlg = document.getElementById('shape-dialog'), grid = document.getElementById('shape-grid'), formEl = document.getElementById('charform');
-  const prev = () => document.getElementById('portrait-preview');
-  let has = box.dataset.has === '1', lastFile = null;
-  if (has) cropBtn.dataset.recrop = box.dataset.orig;
-  const curMask = () => { const m = +mk.value; return m >= 0 ? m : (+box.dataset.id || 0) % 40; };
-  function paint() {
-    const p = prev(); if (!p) return;
-    p.className = p.tagName === 'IMG' ? 'pm-' + curMask() : p.className.replace(/\bpm-\d+\b/g, '').trim();
-    seg.hidden = !has;
-    cap.lastChild.textContent = ' ' + (has ? 'Сменить' : 'Выбрать файл');
-  }
-  new MutationObserver(() => {
-    const p = prev(), f = inp.files && inp.files[0];
-    if (p && p.tagName === 'IMG' && f && f !== lastFile) {      // новая загрузка (форму выбрало окно кадра)
-      lastFile = f; has = true; del.value = '';
-      cropBtn.dataset.recrop = URL.createObjectURL(f);
-    }
-    paint();
-  }).observe(box.querySelector('.portrait-pick'), {childList: true});
-  seg.addEventListener('click', e => {
-    if (!e.target.closest('#pa-crop')) return;                   // окну кадра отдаём прежний кадр и форму
-    const g = n => (formEl.querySelector('input[name=crop_' + n + ']') || {}).value;
-    cropBtn.dataset.recropCrop = g('x') ? [g('x'), g('y'), g('s')].join(',') : (lastFile ? '' : box.dataset.cropSaved);
-    cropBtn.dataset.cropMask = 'pm-' + curMask();
-    cropBtn.dataset.recropFallback = lastFile ? '' : box.dataset.fallback;
-  }, true);
-  document.getElementById('pa-shape').addEventListener('click', () => {
-    const src = prev().src, frames = document.getElementById('frame-grid'), cur = curMask(); grid.innerHTML = ''; frames.innerHTML = '';
-    const opt = (i, title, html, box) => {
-      const b = document.createElement('button'); b.type = 'button'; b.title = title;
-      b.className = 'shape-opt' + (i >= 100 ? ' shape-fr' : '') + (i === cur ? ' on' : '');
-      b.innerHTML = html;
-      b.onclick = () => { mk.value = i; paint(); dlg.close(); };
-      box.appendChild(b);
-    };
-    for (let i = 0; i < 40; i++) opt(i, 'Вариант ' + (i + 1), '<img class="pm-' + i + '" alt="" src="' + src + '">', grid);
-    (window.PORTRAIT_FRAMES || []).forEach((name, k) => opt(100 + k, name, '<span class="pframe"><img class="pm-' + (100 + k) + '" alt="" src="' + src + '"></span><span class="shape-cap">' + name + '</span>', frames));
-    window.shapeTab && window.shapeTab(dlg, cur >= 100 ? 'frame' : 'blob');      // открыть вкладку, где выбранная форма
-    dlg.showModal();
-  });
-  document.getElementById('pa-del').addEventListener('click', () => {
-    if (!confirm('Удалить портрет?')) return;
-    if (box.dataset.has === '1') del.value = '1';
-    inp.value = ''; lastFile = null; has = false; mk.value = -1;
-    formEl.querySelectorAll('input[name^=crop_]').forEach(x => x.remove());
-    cropBtn.dataset.recrop = '';
-    prev().replaceWith(document.getElementById('portrait-empty-tpl').content.firstElementChild.cloneNode(true));
-    paint();
-  });
-  paint();
-})();
-</script>
+<script src="{{ asset('portrait-edit.js') }}"></script>
 {% endblock %}

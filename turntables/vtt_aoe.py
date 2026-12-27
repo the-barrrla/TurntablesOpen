@@ -435,7 +435,7 @@ def install(a, K):
                 return K.fail("Не удалось прочитать область.")
             if len(rows(mid)) >= MAX_AOE:
                 return K.fail("На поле слишком много областей, уберите лишние.", 409, "many")
-            props = {"v": 1, "name": " ".join((f.get("name") or "").split())[:40], "color": f.get("color") if f.get("color") in COLORS else "fire",
+            props = {"v": 1, "name": " ".join((f.get("name") or "").split())[:50], "color": f.get("color") if f.get("color") in COLORS else "fire",
                      "wrap": f.get("wrap") == "1", "rule": rule_of(c)}
             sp = None if a.own_spell_hidden(f.get("sp") or "") else spell_of(f.get("sp") or "")          # черновик Мастера игрок по номеру не поставит
             if sp:
@@ -541,7 +541,7 @@ def install(a, K):
                 if f.get("zone") is not None:
                     if f.get("zone") == "1":
                         old = p.get("zone") or (zone_of(spell_of(p["sp"])) if spell_of(p.get("sp") or "") else {})
-                        p["zone"] = dict(old, text=(f.get("text") or old.get("text") or "").strip()[:200],
+                        p["zone"] = dict(old, text=(f.get("text") or old.get("text") or "").strip()[:240],
                                          conc=f.get("conc") == "1" if f.get("conc") is not None else bool(old.get("conc")))
                         bad = K.zone_edit(m, p, f)
                         if bad:

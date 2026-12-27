@@ -13,6 +13,6 @@
     <div class="seg radio-seg aff-seg"><label><input type="radio" name="lead" value="self"{{ ' checked' if not x.d.kept }}><span>Игрок</span></label><label><input type="radio" name="lead" value="gm"{{ ' checked' if x.d.kept }}><span>Мастер, пока проклятие не снято</span></label></div>
   </fieldset>
   <div data-aff-if="stance=accept"><div data-aff-if="lead=self">{{ ap.toggle('will', 'Уже умеет менять облик сам: действие в бою, кнопка в листе', x.d.will) }}</div></div>
-  <label class="aff-f"><span>Слова игроку (по желанию)</span><textarea name="words" rows="2" maxlength="300"></textarea></label>
+  <label class="aff-f"><span>Слова игроку (по желанию)</span><textarea name="words" rows="2" maxlength="360"></textarea></label>
   <div class="aff-foot"><button class="btn">Решить так</button>{% if ch.owner_id and not wait %}<button class="btn btn-ghost" name="do" value="ask">Сначала спросить игрока</button>{% endif %}<button type="button" class="btn btn-ghost" data-aff-go="now">Отмена</button></div>
 </form>

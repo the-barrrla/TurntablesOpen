@@ -22,8 +22,8 @@
       <h2 class="stage-h">Новый аукцион</h2>
       <form method="post" class="shp-new">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="shp-f"><label for="aun-t">Название</label><input id="aun-t" name="title" maxlength="120" placeholder="Распродажа дома Вельтов" autocomplete="off"></div>
-        <div class="shp-f"><label for="aun-h">Кто ведёт</label><input id="aun-h" name="host" maxlength="60" placeholder="Мастер Орвик" autocomplete="off"></div>
+        <div class="shp-f"><label for="aun-t">Название</label><input id="aun-t" name="title" maxlength="150" placeholder="Распродажа дома Вельтов" autocomplete="off"></div>
+        <div class="shp-f"><label for="aun-h">Кто ведёт</label><input id="aun-h" name="host" maxlength="75" placeholder="Мастер Орвик" autocomplete="off"></div>
         <button class="btn">Создать</button>
       </form>
     </section>

@@ -159,13 +159,13 @@ for word in ("культистов", "подделка", "Закупка"):
 ok(f'href="{url("Цены")}"' in gm.get("/search?q=культистов").get_data(as_text=True), "Мастер находит и по скрытому")
 lst = gm.get("/articles").get_data(as_text=True)
 ok("таблица</span>" in lst and "Таблица: 2 листа" in lst, "в списке статей — пометка «таблица» и число листов")
-ok("+ Таблица" in gm.get("/wiki").get_data(as_text=True), "на главной вики — кнопка новой таблицы")
+ok("Новая таблица" in gm.get("/wiki").get_data(as_text=True), "на главной вики — кнопка новой таблицы")
 pub = gm.get("/wiki/publish?status=all").get_data(as_text=True)
 ok("таблица</span>" in pub, "в панели публикации — пометка «таблица»")
 
 # ---------- редактор и сохранение ----------
 row = q("SELECT * FROM articles WHERE title='Цены'")[0]
-ok(gm.get("/edit/Цены").headers["Location"].endswith("/sheet/edit/%D0%A6%D0%B5%D0%BD%D1%8B"), "«Править» ведёт в редактор таблицы")
+ok(gm.get("/edit/Цены").headers["Location"].endswith("/sheet/edit/%D0%A6%D0%B5%D0%BD%D1%8B"), "«Изменить» ведёт в редактор таблицы")
 he = gm.get("/sheet/edit/Цены").get_data(as_text=True)
 ok("data-xse-data" in he and "sheet-edit.js" in he, "редактор открывается")
 cfg = json.loads(re.search(r'<script type="application/json" data-xse-cfg>(.*?)</script>', he, re.S).group(1))

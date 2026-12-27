@@ -118,6 +118,27 @@ def sheet(ch, data, name=None, place="Правка листа", items=(), editor
     return "sent"
 
 
+def shown(ch):
+    """Лист, каким его показывает окно правки: у согласованного героя — вместе с правкой, которая ждёт Мастера."""
+    return overlay(ch["data"], pending(ch["id"], "edit")) if locked(ch) else ch["data"]
+
+
+def window(ch, change):
+    """Правка из окна, которое открывалось уже с прежней правкой (лист для печати): change(data) вносит новое.
+    Новая просьба заменяет прежнюю целиком: её поля, имя и замечания переходят в новую, а поле, которое вернули как на
+    листе, из просьбы уходит. → "sent" | "same" (нового нет) | "back" (вернули всё: просьба отозвана) | "free"."""
+    old = pending(ch["id"], "edit")
+    data = overlay(ch["data"], old)
+    was = _A.clean_character_data(data)
+    change(data)
+    data = _A.clean_character_data(data)
+    if data == was:
+        return "same"
+    said = sheet(ch, data, name=old["name_after"] if old is not None else None,
+                 items=R.jload(old["items"], []) if old is not None else (), editor=True)
+    return "back" if old is not None and said == "same" else said
+
+
 def from_editor(ch, data, name, items):
     """Сохранение в редакторе героя: лист, а вместе с ним портрет из той же формы."""
     did = {sheet(ch, data, name, items=items, editor=True)}

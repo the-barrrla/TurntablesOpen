@@ -40,7 +40,7 @@ ok(CH.next_text("2026-12-19") == "в субботу, 19 декабря" and CH.n
 ok(CH._day("19.12.2026") == "2026-12-19" and CH._day("2026-12-19") == "2026-12-19" and CH._day("скоро") == "" and CH._day("31.02.2026") == "",
    "дата читается и из поля даты, и из «Даты игры»; чего не бывает — отбрасывается")
 ok(CH.clean({"n": "7", "date": "  14   Марта ", "epigraph": None, "next": "x", "teaser": "т" * 300})
-   == {"n": 7, "date": "14 Марта", "epigraph": None, "next": "", "teaser": "т" * 200}, "записанное о главе всегда приводится к порядку")
+   == {"n": 7, "date": "14 Марта", "epigraph": None, "next": "", "teaser": "т" * 240}, "записанное о главе всегда приводится к порядку")
 ok(I.SPLASH_SEC == 6.4 and "dur: 6400" in read("static/fx-moments.js") and "dur = 6.4" in read("static/session-prep.js"),
    "заставка во вступлении длится столько же, сколько сама сцена")
 
@@ -153,7 +153,7 @@ ok(q("SELECT book_title FROM campaigns WHERE id = ?", (cid,))[0]["book_title"] =
    "подготовка сохраняет надпись на обложке (для всей кампании), тизер и день следующей встречи")
 x("UPDATE sessions SET chapter = json_set(chapter, '$.teaser', 'Кто там?') WHERE id = ?", (s4["id"],))
 stop = gm.get(f"/campaign/{cid}/party").get_data(as_text=True).split('id="stop-dialog"', 1)[1].split("</dialog>", 1)[0]
-ok('name="teaser" maxlength="200" value="Кто там?"' in stop, "окно «Завершить сессию» заполнено тизером, вписанным заранее")
+ok('name="teaser" maxlength="240" value="Кто там?"' in stop, "окно «Завершить сессию» заполнено тизером, вписанным заранее")
 x("DELETE FROM fx_events")
 live("stop", next_day="", teaser="Кто там?")
 ok(fx(pl, "session-end")[0].get("book") == "Хроники Перекрёстка", "конец сессии: на обложке — надпись кампании")

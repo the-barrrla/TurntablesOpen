@@ -105,7 +105,7 @@ def _magic(rows, errs):
             row.update(n=hb._int(r.get("n"), 1, 5, 1), level=hb._int(r.get("level"), 0, 9, 1),
                        cls=r.get("cls") if r.get("cls") in classes else "", school=r.get("school") if r.get("school") in schools else "")
         else:
-            name = hb._line(r.get("spell"), 100)
+            name = hb._line(r.get("spell"), 120)
             if not name:
                 continue
             en = hb._spell_en(name)
@@ -124,7 +124,7 @@ def _hits(rows, errs):
     for r in hb._list(rows, 8):
         if not isinstance(r, dict) or not any(r.get(k) for k in ("name", "dice", "save")):
             continue
-        name = hb._line(r.get("name"), 60)
+        name = hb._line(r.get("name"), 75)
         what = f"«{name}»" if name else "Добавка к удару"
         row = {"key": _key(r, taken, "h"), "name": name, "when": _one(r.get("when"), WHEN, "weapon"), "per": _one(r.get("per"), PER, "turn"),
                "crit": bool(r.get("crit")), "dice": _roll(r, "dice", errs, "hits", what), "plus": _one(r.get("plus"), PLUS, ""),
@@ -132,7 +132,7 @@ def _hits(rows, errs):
                "save": r.get("save") if r.get("save") in ABIL else "", "cond": "", "until": "start", "fail": "", "gate": False}
         if row["save"]:
             row.update(cond=r.get("cond") if r.get("cond") in _conds() else "", until=_one(r.get("until"), UNTIL, "start"),
-                       fail=hb._line(r.get("fail"), 80), gate=bool(r.get("gate") and row["dice"]))
+                       fail=hb._line(r.get("fail"), 100), gate=bool(r.get("gate") and row["dice"]))
             if not (row["cond"] or row["fail"] or row["gate"]):
                 errs.append(("hits", f"{what}: укажите, что будет при провале спасброска"))
         elif not row["dice"]:
@@ -146,10 +146,10 @@ def _reacts(rows, errs):
     for r in hb._list(rows, 8):
         if not isinstance(r, dict) or not any(r.get(k) for k in ("name", "effect")):
             continue
-        name, e = hb._line(r.get("name"), 60), _one(r.get("effect"), EFFECTS, "resist")
+        name, e = hb._line(r.get("name"), 75), _one(r.get("effect"), EFFECTS, "resist")
         what = f"«{name}»" if name else "Реакция"
         row = {"key": _key(r, taken, "r"), "name": name, "effect": e, "on": _one(r.get("on"), ON, "me"), "dice": "", "plus": "", "dt": "",
-               "dts": [], "any": False, "add": 0, "save": "", "half": False, "note": hb._line(r.get("note"), 120), **_uses(r)}
+               "dts": [], "any": False, "add": 0, "save": "", "half": False, "note": hb._line(r.get("note"), 150), **_uses(r)}
         if e in ("reduce", "back", "minus"):
             row.update(dice=_roll(r, "dice", errs, "reacts", what, need=True), plus=_one(r.get("plus"), PLUS, ""))
             if e != "back" and row["dice"] and ("к" not in row["dice"] or "-" in row["dice"]):
@@ -176,11 +176,11 @@ def _acts(rows, errs):
     for r in hb._list(rows, 8):
         if not isinstance(r, dict) or not any(r.get(k) for k in ("name", "dice", "save", "cond", "note")):
             continue
-        name, e = hb._line(r.get("name"), 60), _one(r.get("effect"), DOES, "damage")
+        name, e = hb._line(r.get("name"), 75), _one(r.get("effect"), DOES, "damage")
         what = f"«{name}»" if name else "Действие"
         row = {"key": _key(r, taken, "a"), "name": name, "econ": _one(r.get("econ"), ECON, "action"), "effect": e, "dice": "", "plus": "", "dt": "",
                "save": "", "half": False, "cond": r.get("cond") if r.get("cond") in _conds() else "", "dur": "start", "again": "",
-               "area": hb._line(r.get("area"), 80), "note": hb._line(r.get("note"), 120), **_uses(r)}
+               "area": hb._line(r.get("area"), 100), "note": hb._line(r.get("note"), 150), **_uses(r)}
         if e != "none":
             row.update(dice=_roll(r, "dice", errs, "acts", what, need=True), plus=_one(r.get("plus"), PLUS, ""))
         if e == "damage":

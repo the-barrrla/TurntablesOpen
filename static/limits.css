@@ -1,0 +1,8 @@
+/* Подсказка о пределе длины у поля (static/limits.js). Висит поверх страницы и ничего не сдвигает.
+   Файл подключают и страницы без tokens.css (ритуал, свитки, печать листа), поэтому у переменных есть запасные значения. */
+.lim-tip { position: fixed; z-index: var(--z-tip, 1000); top: 0; left: 0; width: max-content; max-width: min(22rem, calc(100vw - 8px)); padding: .3em .7em; pointer-events: none;
+  border: 1px solid var(--border, #6b5a3e); border-radius: var(--r-sm, 6px); background: var(--panel, #241e17); color: var(--text, #efe6d2);
+  font: 600 var(--fs-sm, .85rem)/1.35 var(--font-ui, system-ui, sans-serif); font-variant-numeric: tabular-nums; text-align: left; overflow-wrap: anywhere; box-shadow: 0 4px 14px rgb(0 0 0 / .35); }
+.lim-tip[hidden] { display: none; }
+.lim-tip.bad { border-color: var(--red, #d25a5a); background: color-mix(in srgb, var(--red, #d25a5a) 14%, var(--panel, #241e17)); }
+@media print { .lim-tip { display: none; } }

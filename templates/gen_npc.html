@@ -9,7 +9,7 @@
 {% block live_cid %}{{ c.id }}{% endblock %}
 {% macro line(k, label, res, again, die) -%}
 <label class="gn-f gn-line"><span>{{ label }}</span>
-  <textarea name="t_{{ k }}" rows="1" maxlength="300" class="gn-area">{{ res[k] }}</textarea>
+  <textarea name="t_{{ k }}" rows="1" maxlength="360" class="gn-area">{{ res[k] }}</textarea>
   {{ gen.by(res.got, k, die, again) }}</label>
 {%- endmacro %}
 {% block content %}
@@ -54,7 +54,7 @@
 
     <h3>Кто</h3>
     <label class="gn-f gn-line"><span>Имя</span>
-      <input type="text" name="t_name" value="{{ res.name }}" maxlength="80" class="gn-wide gn-text" id="gn-npc-name" autocomplete="off">
+      <input type="text" name="t_name" value="{{ res.name }}" maxlength="100" class="gn-wide gn-text" id="gn-npc-name" autocomplete="off">
       <small class="muted gn-by">из базы имён сайта · <a href="{{ again.name }}">другое</a></small></label>
     <div class="gn-fields">
       <label class="gn-f"><span>Раса</span>
@@ -63,11 +63,11 @@
       <label class="gn-f"><span>Пол</span>
         <select name="npc_sex"><option value="m"{{ ' selected' if res.sex == 'm' }}>мужской</option><option value="f"{{ ' selected' if res.sex == 'f' }}>женский</option></select></label>
       <label class="gn-f"><span>Возраст</span>
-        <input type="text" name="t_age" value="{{ res.age }}" maxlength="60" class="gn-text gn-age">
+        <input type="text" name="t_age" value="{{ res.age }}" maxlength="75" class="gn-text gn-age">
         {{ gen.by(res.got, 'age', 20, again) }}</label>
     </div>
     <label class="gn-f gn-line"><span>Занятие <small class="muted">— {{ res.layer_name|lower }}</small></span>
-      <input type="text" name="t_occ" value="{{ res.occ }}" maxlength="120" class="gn-wide gn-text">
+      <input type="text" name="t_occ" value="{{ res.occ }}" maxlength="150" class="gn-wide gn-text">
       {% if 'layer' in res.got %}{{ gen.by(res.got, 'layer', 12, again, 'кто он') }}{{ gen.by(res.got, 'occ', 20, again, 'занятие') }}
       {%- else %}{{ gen.by(res.got, 'occ', 20, again) }}{% endif %}</label>
 
@@ -86,7 +86,7 @@
         <select name="npc_mood">{% for m in attitudes %}<option value="{{ m }}"{{ ' selected' if m == res.mood }}>{{ m }}</option>{% endfor %}</select>
         {{ gen.by(res.got, 'mood', 20, again) }}</label>
       <label class="gn-f gn-f-wide"><span>Где встречается <small class="muted">— необязательно</small></span>
-        <input type="text" name="t_location" value="" maxlength="120" class="gn-wide gn-text" placeholder="рынок, застава, таверна…"></label>
+        <input type="text" name="t_location" value="" maxlength="150" class="gn-wide gn-text" placeholder="рынок, застава, таверна…"></label>
     </div>
 
     <div class="gn-acts">

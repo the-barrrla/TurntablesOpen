@@ -167,7 +167,7 @@ def register(app, core):
         a = A.get_article(title)
         if a is None:
             abort(404)
-        return {'title': a['title'], 'html': str(A.render_content(A.player_text(a['content'])))}
+        return {'title': a['title'], 'html': str(A.render_content(A.player_text(a['content']), article=True))}
 
     # Exact allowlist: never dispatch arbitrary URLs or admin handlers from a mobile command.
     commands = [

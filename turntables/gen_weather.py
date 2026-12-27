@@ -229,7 +229,7 @@ def install(a, K):
         """Строка «Погода: …» в лог кампании: всем (с уведомлением игрокам) или только Мастеру. Текст — как его поправил Мастер."""
         a.get_campaign(cid)
         f = request.form
-        text = K.line(f, "text", 300)
+        text = K.line(f, "text", 360)
         if not text:
             flash("Впишите, какая сегодня погода, — пустую строку в лог не пишем.", "error")
             return redirect(back(cid, f))

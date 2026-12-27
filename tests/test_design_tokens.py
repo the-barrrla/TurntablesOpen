@@ -51,7 +51,7 @@ ALLOWED = {
     "vote.css": (7, 0, 0),            # столбики голосования на ТВ: clamp() под экран
     "vtt.css": (3, 0, 0),
 }
-NO_TOKENS = {"forms.css", "mapprint.css", "ritual-player.css", "sheet-print.css"}   # грузятся и там, где tokens.css нет
+NO_TOKENS = {"forms.css", "limits.css", "mapprint.css", "ritual-player.css", "sheet-print.css"}   # грузятся и там, где tokens.css нет
 # !important (шаг 5.3): потолок на файл. Оставшиеся — reduced-motion, печать, скрытие состояний и случаи, где у правила
 # есть настоящий соперник (подчёркивание ссылок в .wiki, свойства элементов по умолчанию, стили из скриптов) —
 # снять их без смены вида нельзя. Новых не добавлять.

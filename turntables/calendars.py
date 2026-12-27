@@ -68,7 +68,7 @@ def install(a):
             base, n = name, 2
         while True:
             tail = f" {n}"
-            cand = base[:40 - len(tail)].rstrip() + tail
+            cand = base[:50 - len(tail)].rstrip() + tail
             if cand.casefold() not in taken:
                 return cand
             n += 1
@@ -184,7 +184,7 @@ def install(a):
     @admin_required
     def calendar_copy(calid):
         cfg = wcal.load(get_cal(calid)["data"])
-        cfg["name"] = unique_name(("Копия: " + cfg["name"])[:40])
+        cfg["name"] = unique_name(("Копия: " + cfg["name"])[:50])
         db = get_db()
         new = db.execute("INSERT INTO calendars (data, is_default, created_at) VALUES (?, 0, ?)", (wcal.dump(cfg), a.now())).lastrowid
         db.commit()

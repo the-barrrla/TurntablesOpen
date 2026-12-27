@@ -95,7 +95,7 @@
     var nf = e.target.closest && e.target.closest('[data-ref-fold-new]');
     if (nf) {
       e.preventDefault();
-      var name = nf.querySelector('[data-ref-fold-name]').value.split(/\s+/).filter(Boolean).join(' ').slice(0, 60);
+      var name = nf.querySelector('[data-ref-fold-name]').value.split(/\s+/).filter(Boolean).join(' ').slice(0, 75);
       if (name) folder(box(nf), name);
       nf.querySelector('[data-ref-fold-name]').value = '';
       nf.querySelector('[data-ref-fold-in]').hidden = true; nf.querySelector('[data-ref-fold-add]').hidden = false;

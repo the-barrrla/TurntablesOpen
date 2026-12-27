@@ -190,7 +190,7 @@
   /* ---------- Мастер: форма нового голосования ---------- */
   var form = null;
   function optRow(n, value) {
-    return '<label class="vote-new-opt">Вариант ' + n + '<span class="vote-new-in"><input name="opt" maxlength="60" value="' + esc(value || '') + '"' + (n <= 2 ? ' required' : '') + '>' +
+    return '<label class="vote-new-opt">Вариант ' + n + '<span class="vote-new-in"><input name="opt" maxlength="75" value="' + esc(value || '') + '"' + (n <= 2 ? ' required' : '') + '>' +
       (n > 2 ? '<button type="button" class="linkbtn danger" data-vote-del aria-label="Убрать вариант ' + n + '">×</button>' : '') + '</span></label>';
   }
   function renumber() {
@@ -232,7 +232,7 @@
     form.dataset.cid = cid;
     form.innerHTML = '<form class="vote-form" novalidate><h2 id="vote-new-t">' + ic('u-users') + ' Голосование отряда</h2>' +
       '<p class="muted small">У игроков откроется окно с вариантами, на телевизоре — столбики. Один голос на игрока; до закрытия его можно поменять.</p>' +
-      '<label>Вопрос<input name="q" maxlength="120" required placeholder="Куда идём?"></label>' +
+      '<label>Вопрос<input name="q" maxlength="150" required placeholder="Куда идём?"></label>' +
       '<div class="vote-new-opts">' + optRow(1) + optRow(2) + '</div>' +
       '<button type="button" class="linkbtn" data-vote-add>+ Ещё вариант</button>' +
       '<label class="check vote-new-names"><input type="checkbox" name="names" value="1"> Показывать, кто за что голосует</label>' +

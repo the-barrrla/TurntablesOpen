@@ -136,7 +136,7 @@ def install(a):
             if act != "show":
                 if f.get("k") not in KINDS:
                     return bad("Выберите, что случилось.")
-                w["k"], w["n"] = f["k"], " ".join((f.get("n") or "").split())[:60]
+                w["k"], w["n"] = f["k"], " ".join((f.get("n") or "").split())[:75]
             w["show"] = int(f.get("show") == "1")
             if told and w["show"] and (not was["show"] or was["k"] != w["k"]):
                 lines.append(KINDS[w["k"]][2] + (f": {w['n']}" if w["n"] else ""))

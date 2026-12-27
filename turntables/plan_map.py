@@ -116,18 +116,18 @@ def cells(L, f, cap=20000):
 def read_floor(d):
     """Выгрузка этажа (PLAN.field) → проверенные числа. Ошибка в чём угодно — отказ целиком: половина стен хуже, чем ни одной."""
     try:
-        f = {"W": int(d["W"]), "H": int(d["H"]), "name": str(d.get("name") or "")[:40]}
+        f = {"W": int(d["W"]), "H": int(d["H"]), "name": str(d.get("name") or "")[:50]}
         if not (4 <= f["W"] <= MAX_SIDE and 4 <= f["H"] <= MAX_SIDE):
             raise ValueError
         f["walls"] = [[num(v) for v in w[:4]] + [w[4] if w[4] in WALLS else "wall"] for w in d["walls"][:MAX_WALLS]]
         f["doors"] = [{"i": int(q["i"]), "s": [num(v) for v in q["s"][:4]], "k": q["k"] if q["k"] in ("door", "lock", "secret", "grate") else "door"} for q in d["doors"][:MAX_THINGS]]
         f["lights"] = [{"i": int(q["i"]), "x": num(q["x"]), "y": num(q["y"]), "r": num(q["r"], .2, 40), "c": q["c"] if re.fullmatch(r"#[0-9a-fA-F]{6}", str(q.get("c") or "")) else ""} for q in d["lights"][:MAX_THINGS]]
-        f["rooms"] = [{"k": str(q["k"])[:20], "n": " ".join(str(q.get("n") or "").split())[:60], "s": q["s"], "open": bool(q.get("open"))} for q in d["rooms"][:MAX_ROOMS]]
+        f["rooms"] = [{"k": str(q["k"])[:20], "n": " ".join(str(q.get("n") or "").split())[:75], "s": q["s"], "open": bool(q.get("open"))} for q in d["rooms"][:MAX_ROOMS]]
         f["zones"] = {ZONES[k]: cells(v, f) for k, v in d["zones"].items() if k in ZONES}
         f["start"] = cells(d.get("start"), f)
         f["light"] = d.get("light") if d.get("light") in ("bright", "dim", "dark") else ""
         f["stairs"] = [{"i": int(q["i"]), "to": int(q["to"]), "c": cells(q["c"], f)} for q in d["stairs"][:40]]
-        f["spots"] = [{"i": int(q["i"]), "k": q["k"], "x": num(q["x"]), "y": num(q["y"]), "v": max(1, min(3, int(q.get("v") or 1))), "n": str(q.get("n") or "")[:60],
+        f["spots"] = [{"i": int(q["i"]), "k": q["k"], "x": num(q["x"]), "y": num(q["y"]), "v": max(1, min(3, int(q.get("v") or 1))), "n": str(q.get("n") or "")[:75],
                        "c": [(int(c[0]), int(c[1])) for c in q["c"][:200]]} for q in d["spots"][:MAX_THINGS] if q["k"] in ("foe", "boss", "trap", "cache")]
         f["roam"] = cells(d.get("roam"), f, 200)
     except (KeyError, TypeError, ValueError, IndexError):
@@ -398,7 +398,7 @@ def install(a, K):
             raise e if isinstance(e, BadPlan) else BadPlan("План не прочитался. Откройте его заново.")
         if len(fl) != len(p["floors"]) or any(f["W"] != q["W"] or f["H"] != q["H"] for f, q in zip(fl, p["floors"])):
             raise BadPlan("Этажи плана не сошлись. Откройте его заново.")
-        title = " ".join((request.form.get("title") or "").split())[:70] or KINDS[p["kind"]]
+        title = " ".join((request.form.get("title") or "").split())[:85] or KINDS[p["kind"]]
         want = {w for w in ("foes", "loot", "traps") if request.form.get(w) == "1"}
         return p, fl, title, want
 
@@ -423,7 +423,7 @@ def install(a, K):
             mid = maps[n] = K.save_field(cid, name_of(title, p, n), data, ext, aligned=True, grid_px=px, fog=fog)
             st = jload(db.execute("SELECT settings FROM campaign_maps WHERE id = ?", (mid,)).fetchone()[0])
             st.update(fog_rooms=1, light=f["light"] or "dark", grid_opacity=14)
-            db.execute("UPDATE campaign_maps SET settings = ?, folder = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), title[:60] if len(fl) > 1 else "", mid))
+            db.execute("UPDATE campaign_maps SET settings = ?, folder = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), title[:75] if len(fl) > 1 else "", mid))
             db.execute("INSERT INTO map_plan_floors (plan_id, n, map_id) VALUES (?, ?, ?)", (pid, n, mid))
         total = {"foes": 0, "traps": 0, "caches": 0}
         for n, f in enumerate(fl):
@@ -454,7 +454,7 @@ def install(a, K):
                 maps[n] = K.save_field(cid, name_of(title, p, n), data, ext, aligned=True, grid_px=px, fog=fog)
                 st = jload(db.execute("SELECT settings FROM campaign_maps WHERE id = ?", (maps[n],)).fetchone()[0])
                 st.update(fog_rooms=1, light=f["light"] or "dark", grid_opacity=14)
-                db.execute("UPDATE campaign_maps SET settings = ?, folder = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), title[:60] if len(fl) > 1 else "", maps[n]))
+                db.execute("UPDATE campaign_maps SET settings = ?, folder = ? WHERE id = ?", (json.dumps(st, ensure_ascii=False), title[:75] if len(fl) > 1 else "", maps[n]))
                 db.execute("INSERT INTO map_plan_floors (plan_id, n, map_id) VALUES (?, ?, ?)", (pid, n, maps[n]))
         for n, r in have.items():
             if n >= len(fl):                     # этаж убрали из плана: поле остаётся Мастеру, но больше с планом не связано

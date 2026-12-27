@@ -35,6 +35,7 @@ from turntables import full_texts as FT
 from turntables import inventory as I
 from turntables import magic_items as MI
 from turntables import magic_templates as MT
+from turntables import own_all
 from turntables import proficiencies as P
 from turntables import race_copy
 from turntables import race_moves
@@ -68,7 +69,8 @@ OWN = "my-"
 KINDS = ("race", "background", "feat", "item", "language")
 KIND_NAMES = {"race": "раса", "background": "предыстория", "feat": "черта", "item": "вещь", "language": "язык"}
 SECTION_KIND = {"races": "race", "backgrounds": "background", "feats": "feat", "weapons": "item", "armor": "item",
-                "gear": "item", "magic": "item", "languages": "language"}
+                "gear": "item", "tools": "item", "magic": "item", "languages": "language"}
+TOOLS = "tools"         # раздел «Инструменты»: те же вещи «Снаряжения» вида «Инструменты» — своё и правки общие
 ITEM_SECTIONS = ("weapons", "armor", "gear", "magic")
 GEAR_KINDS = [("gear", "Снаряжение"), ("tool", "Инструменты"), ("consumable", "Расходник"), ("ammo", "Боеприпасы"),
               ("magic", "Магический предмет")]
@@ -888,7 +890,7 @@ def _relink_hero(d, kind, rid, to, name, ak):
         lines = [x for x in str(d.get(fld) or "").split("\n") if x.strip()]
         if name not in lines:
             lines.append(name)
-        d[fld] = "\n".join(lines)[:2000]
+        d[fld] = "\n".join(lines)[:2400]
     return hit or gone
 
 
@@ -994,7 +996,7 @@ def create(db, kind, v, uid=None, status="ready", note=""):
     data = {k: v[k] for k in fields_of(kind, v) if k in v}
     cur = db.execute("INSERT INTO ref_edits (kind, rid, own, data, status, note, rev, created_by, updated_by, created_at, updated_at)"
                      " VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)",
-                     (kind, "new-" + uuid.uuid4().hex, json.dumps(data, ensure_ascii=False), status, note[:300], _rev(db),
+                     (kind, "new-" + uuid.uuid4().hex, json.dumps(data, ensure_ascii=False), status, note[:360], _rev(db),
                       uid, uid, ts, ts))
     rid = f"{OWN}{cur.lastrowid}"
     db.execute("UPDATE ref_edits SET rid = ? WHERE id = ?", (rid, cur.lastrowid))
@@ -1069,7 +1071,7 @@ def add_new(db, kind, raw, uid=None, status="ready", note=""):
 
 
 def holders(db, kind, rid):
-    """Герои, у которых есть эта раса, предыстория или черта: [(id, имя)]."""
+    """Герои, у которых есть эта раса, предыстория, черта или владение инструментом: [(id, имя)]."""
     key = {"race": "race", "background": "background"}.get(kind)
     out = []
     for r in db.execute("SELECT id, name, data FROM characters"):
@@ -1077,7 +1079,7 @@ def holders(db, kind, rid):
             d = json.loads(r["data"] or "{}")
         except ValueError:
             continue
-        if (key and d.get(key) == rid) or (kind == "feat" and rid in (d.get("feats") or [])):
+        if (key and d.get(key) == rid) or (kind == "feat" and rid in (d.get("feats") or [])) or (kind == "item" and (kind, rid) in _used_ids(d)):
             out.append((r["id"], r["name"]))
     return out
 
@@ -1182,13 +1184,13 @@ def _traits(v, errs, where, copied=False):
     for t in _list(v, 40):
         if not isinstance(t, dict):
             continue
-        name, text = _line(t.get("name"), 100), _text(t.get("text"), 4000)
+        name, text = _line(t.get("name"), 120), _text(t.get("text"), 5000)
         if not name and not text:
             continue
         if not name:
             errs.append((where, "У особенности нет названия"))
             name = "Особенность"
-        out.append({"name": name, "text": text, **({"src": _line(t.get("src"), 100)} if copied else {})})
+        out.append({"name": name, "text": text, **({"src": _line(t.get("src"), 120)} if copied else {})})
     return out
 
 
@@ -1197,7 +1199,7 @@ def _res(v, errs, where, taken):
     for r in _list(v, 12):
         if not isinstance(r, dict):
             continue
-        name = _line(r.get("name"), 80)
+        name = _line(r.get("name"), 100)
         if not name:
             continue
         mx = r.get("max")
@@ -1215,7 +1217,7 @@ def _innate(v, errs, where):
     for r in _list(v, 16):
         if not isinstance(r, dict):
             continue
-        name = _line(r.get("spell"), 100)
+        name = _line(r.get("spell"), 120)
         if not name:
             continue
         en = _spell_en(name)
@@ -1258,7 +1260,7 @@ def _grants(v, errs, where):
             while key in keys:
                 key, k = f"{word}-{k}", k + 1
         keys.add(key)
-        label = _line(c.get("label"), 80) or "На выбор: " + ", ".join(
+        label = _line(c.get("label"), 100) or "На выбор: " + ", ".join(
             P.POOL_NAMES.get(x) or known[x]["name"] for x in pool[:3]) + ("…" if len(pool) > 3 else "")
         choices.append({"key": key, "n": n, "pool": pool, "label": label, "optional": bool(c.get("optional"))})
     return {"fixed": fixed, "choices": choices}
@@ -1307,7 +1309,7 @@ def _use_clean(raw, errs, always=False):
             out["use_dtype"] = raw.get("use_dtype") if raw.get("use_dtype") in I.DAMAGE_TYPES else ""
         out["effect"] = use_effect(use, dice, out["use_dtype"])
     elif use == "text":
-        out["effect"] = _line(raw.get("effect"), 120 if always else 160)
+        out["effect"] = _line(raw.get("effect"), 150 if always else 200)
         if not out["effect"]:
             errs.append(("effect", "Коротко напишите, что делает вещь"))
     if out["charges"]:
@@ -1338,18 +1340,18 @@ def _magic_clean(raw, errs, rid=None):
     """Поля записи раздела «Магические предметы»."""
     base = raw.get("base") if raw.get("base") in MI.GROUPS or MI.base_of(raw.get("base"))[0] else ""
     mtype = raw.get("mtype") if raw.get("mtype") in MI.MTYPE else "wondrous"
-    like = raw["like"][:80] if isinstance(raw.get("like"), str) and raw["like"].partition(":")[0] in BASE["item"] else ""
+    like = raw["like"][:100] if isinstance(raw.get("like"), str) and raw["like"].partition(":")[0] in BASE["item"] else ""
     src = BASE["item"].get(rid) or BASE["item"].get(like.partition(":")[0]) or {}
     if mtype in ("weapon", "armor") and not base and not (src.get("mtype") == mtype and not src.get("base")):      # огнестрельное и копия с него
         errs.append(("base", "Выберите, на чём сделан предмет: оружие или доспех"))
     v = {"mtype": mtype, "rarity": raw.get("rarity") if raw.get("rarity") in MI.RARITIES else "", "base": base,
-         "magic_bonus": _int(raw.get("magic_bonus"), 0, 3), "extra_damage": _line(raw.get("extra_damage"), 40).replace("d", "к"),
+         "magic_bonus": _int(raw.get("magic_bonus"), 0, 3), "extra_damage": _line(raw.get("extra_damage"), 50).replace("d", "к"),
          "ac_bonus": _int(raw.get("ac_bonus"), 0, 5), "save_bonus": _int(raw.get("save_bonus"), 0, 5),
          "spell_atk": _int(raw.get("spell_atk"), 0, 3), "spell_dc": _int(raw.get("spell_dc"), 0, 3),
          "ac_condition": raw.get("ac_condition") if raw.get("ac_condition") in dict(AC_WHEN) else "always",
          "abil": _abil_clean(raw.get("abil"), errs), **_use_clean(raw, errs, always=True), "single": bool(raw.get("single")),
          "recharge_when": raw.get("recharge_when") if raw.get("recharge_when") in ("dawn", "long", "short") else "dawn",
-         "attune": bool(raw.get("attune")), "attune_by": _line(raw.get("attune_by"), 80) if raw.get("attune") else "",
+         "attune": bool(raw.get("attune")), "attune_by": _line(raw.get("attune_by"), 100) if raw.get("attune") else "",
          "dtype": raw.get("dtype") if raw.get("dtype") in I.DAMAGE_TYPES else "", "quiet": bool(raw.get("quiet")),
          "cursed": bool(raw.get("cursed")), "like": like}
     if v["extra_damage"] and not re.match(r"\d+к\d+|\d+", v["extra_damage"]):
@@ -1361,20 +1363,20 @@ def clean(kind, raw, rid=None):
     """Данные формы → (вид записи, [(поле, ошибка)]). rid — id правленой записи (для проверки названия)."""
     raw = raw if isinstance(raw, dict) else {}
     errs = _range_errs(kind, raw)
-    name = _line(raw.get("name"), 80)
+    name = _line(raw.get("name"), 100)
     if not name:
         errs.append(("name", "Впишите название"))
     elif key_of(name) in _taken_names(kind, rid):
         errs.append(("name", f"Такое название уже есть: «{_taken_names(kind, rid)[key_of(name)]}»"))
     if kind == "language":
         group = raw.get("group") if raw.get("group") in LANG_GROUPS else "авторский"
-        return {"name": name, "group": group, "who": _line(raw.get("who"), 160), "script": _line(raw.get("script"), 60),
-                "desc": _text(raw.get("desc"), 3000)}, errs
+        return {"name": name, "group": group, "who": _line(raw.get("who"), 200), "script": _line(raw.get("script"), 75),
+                "desc": _text(raw.get("desc"), 3600)}, errs
     if kind == "item":
         base = BASE["item"].get(rid) or record("item", rid) or {}
         sec = base.get("section") or (raw.get("section") if raw.get("section") in ITEM_SECTIONS else "gear")
-        v = {"section": sec, "name": name, "en": _line(raw.get("en"), 80), "desc": _text(raw.get("desc"), 4000),
-             "cost": _line(raw.get("cost"), 40)}
+        v = {"section": sec, "name": name, "en": _line(raw.get("en"), 100), "desc": _text(raw.get("desc"), 5000),
+             "cost": _line(raw.get("cost"), 50)}
         w = str(raw.get("weight") if raw.get("weight") is not None else "").replace(",", ".").strip()
         try:
             v["weight"] = max(0.0, min(9999.0, round(float(w), 3))) if w else None
@@ -1392,7 +1394,7 @@ def clean(kind, raw, rid=None):
             if v["damage"] and not re.fullmatch(r"\d+(к|d)\d+(\s*[+-]\s*\d+)?|\d+", v["damage"]):
                 errs.append(("damage", "Урон — кости, например 1к6"))
             v["damage"] = v["damage"].replace("d", "к")
-            v.update(magic_bonus=_int(raw.get("magic_bonus"), 0, 3), extra_damage=_line(raw.get("extra_damage"), 40),
+            v.update(magic_bonus=_int(raw.get("magic_bonus"), 0, 3), extra_damage=_line(raw.get("extra_damage"), 50),
                      attune=bool(raw.get("attune")))
             if v["extra_damage"] and not re.match(r"\d+(к|d)\d+|\d+", v["extra_damage"]):
                 errs.append(("extra_damage", "Ещё урон — начните с костей, например 1к6 огнём"))
@@ -1414,7 +1416,7 @@ def clean(kind, raw, rid=None):
         return v, errs
     if kind == "feat":
         return _with_like(kind, raw, {
-            "name": name, "pre": _line(raw.get("pre"), 160), "desc": _text(raw.get("desc"), 6000),
+            "name": name, "pre": _line(raw.get("pre"), 200), "desc": _text(raw.get("desc"), 7500),
             "asi_from": _abils(raw.get("asi_from")), "grants": _grants(raw.get("grants"), errs, "grants"),
             "speed_add": _int(raw.get("speed_add"), -30, 60), "init_add": _int(raw.get("init_add"), -10, 20),
             "passive_add": _int(raw.get("passive_add"), -10, 20), "hp_per_level": _int(raw.get("hp_per_level"), 0, 10),
@@ -1424,28 +1426,28 @@ def clean(kind, raw, rid=None):
         grants = _grants(raw.get("grants"), errs, "grants")
         cur = view(kind, record(kind, rid) or BASE[kind].get(like_of(kind, raw)) or new_record(kind))
         return _with_like(kind, raw, {
-            "name": name, "desc": _text(raw.get("desc"), 6000),
-            "feature": {"name": _line(feat.get("name"), 100), "text": _text(feat.get("text"), 4000)},
-            "tools": _line(raw.get("tools"), 300), "languages": _line(raw.get("languages"), 300),
-            "equipment": _text(raw.get("equipment"), 2000), "grants": grants, **BE.clean(raw, errs, grants, cur)}, rid), errs
+            "name": name, "desc": _text(raw.get("desc"), 7500),
+            "feature": {"name": _line(feat.get("name"), 120), "text": _text(feat.get("text"), 5000)},
+            "tools": _line(raw.get("tools"), 360), "languages": _line(raw.get("languages"), 360),
+            "equipment": _text(raw.get("equipment"), 2400), "grants": grants, **BE.clean(raw, errs, grants, cur)}, rid), errs
     if kind == "race":
         res_keys, like = set(), like_of("race", raw, rid)
         ac = raw.get("asi_choice") if isinstance(raw.get("asi_choice"), dict) else {}
         mode = ac.get("mode") if ac.get("mode") in ("none", "same", "tasha") else "none"
-        v = {"name": name, "desc": _text(raw.get("desc"), 6000), "size": _line(raw.get("size"), 80) or "Средний",
+        v = {"name": name, "desc": _text(raw.get("desc"), 7500), "size": _line(raw.get("size"), 100) or "Средний",
              "speed": _int(raw.get("speed"), 0, 120, 30), "move": race_moves.clean(raw.get("move"), errs), "darkvision": _int(raw.get("darkvision"), 0, 300),
-             "age": _text(raw.get("age"), 1500), "languages": _line(raw.get("languages"), 1500),
+             "age": _text(raw.get("age"), 1800), "languages": _line(raw.get("languages"), 1800),
              "rarity": raw.get("rarity") if raw.get("rarity") in D.RARITY else "rare", "asi": _asi(raw.get("asi")),
              "asi_choice": {"mode": mode, "count": _int(ac.get("count"), 1, 6, 2), "amount": _int(ac.get("amount"), 1, 2, 1),
                             "exclude": _abils(ac.get("exclude"))},
              "traits": _traits(raw.get("traits"), errs, "traits", like), "resist": _resist(raw.get("resist")),
              "res": _res(raw.get("res"), errs, "res", res_keys), "innate": _innate(raw.get("innate"), errs, "innate"),
-             "grants": _grants(raw.get("grants"), errs, "grants"), "subraces_label": _line(raw.get("subraces_label"), 40)}
+             "grants": _grants(raw.get("grants"), errs, "grants"), "subraces_label": _line(raw.get("subraces_label"), 50)}
         subs, ids, names = [], set(), set()
         for k, s in enumerate(_list(raw.get("subraces"), 16)):
             if not isinstance(s, dict):
                 continue
-            sname = _line(s.get("name"), 80)
+            sname = _line(s.get("name"), 100)
             if not sname:
                 if any(s.get(x) for x in ("desc", "traits")):
                     errs.append(("subraces", "У подрасы нет названия"))
@@ -1456,7 +1458,7 @@ def clean(kind, raw, rid=None):
             sid = s.get("id") if isinstance(s.get("id"), str) and re.fullmatch(r"[a-z0-9_-]{1,40}", s.get("id") or "") \
                 and s["id"] not in ids else _slug(sname, ids, "sub")
             ids.add(sid)
-            subs.append({"id": sid, "name": sname, "desc": _text(s.get("desc"), 4000), "asi": _asi(s.get("asi")),
+            subs.append({"id": sid, "name": sname, "desc": _text(s.get("desc"), 5000), "asi": _asi(s.get("asi")),
                          "speed": _int(s.get("speed"), 0, 120), "move": race_moves.clean(s.get("move"), errs, "subraces", f"{sname}: "), "darkvision": _int(s.get("darkvision"), 0, 300),
                          "traits": _traits(s.get("traits"), errs, "subraces", like), "resist": _resist(s.get("resist")),
                          "res": _res(s.get("res"), errs, "subraces", set(res_keys)),   # у подрас ключи могут совпадать
@@ -1493,11 +1495,6 @@ FIELD_NAMES = {
     "abil": "характеристики", "single": "одноразовый", "recharge_when": "когда возвращаются заряды", "attune_by": "кто может настроиться",
     "spell_atk": "прибавка к атаке заклинаниями", "spell_dc": "прибавка к Сл заклинаний", "quiet": "без помехи и требования Силы", "cursed": "проклятый",
 }
-NEW_TITLE = {"race": "Своя раса", "background": "Своя предыстория", "feat": "Своя черта", "item": "Своя вещь",
-             "language": "Свой язык"}
-EDIT_TITLE = {"race": "Изменить расу", "background": "Изменить предысторию", "feat": "Изменить черту",
-              "item": "Изменить вещь", "language": "Изменить язык"}
-NEW_MAGIC, EDIT_MAGIC = "Свой магический предмет", "Изменить магический предмет"
 ITEM_SEC_NAMES = {"weapons": "Оружие", "armor": "Доспех или щит", "gear": "Снаряжение", "magic": "Магический предмет"}
 
 
@@ -1565,16 +1562,25 @@ def install_pages(a):
         u = a.current_user()
         return u["id"] if u else None
 
+    def shelf(sec):
+        """Раздел, где лежит сама запись: инструменты — вещи «Снаряжения»."""
+        return "gear" if sec == TOOLS else sec
+
+    def is_tool(rid):
+        return (record("item", rid) or {}).get("kind") == "tool"
+
     def back_url(sec, rid=None):
+        if rid and sec == TOOLS and not is_tool(rid):       # Мастер сменил вид: в «Инструментах» записи больше нет
+            sec = shelf(sec)
         return url_for("ref_section", sec=sec, rid=rid) if rid else url_for("ref_section", sec=sec)
 
-    def page(kind, sec, rid, v, base, errors=(), title="", src=None):
+    def page(kind, sec, rid, v, base, errors=(), src=None):
         magic = sec == MI.SECTION
         return render_template("ref_edit.html", kind=kind, sec=sec, rid=rid, v=v, base=base, errors=list(errors),
-                               title=title or (NEW_MAGIC, EDIT_MAGIC)[bool(rid)] if magic else title, src=src, opts=form_options(kind),
+                               title=(own_all.EDIT if rid else own_all.NEW)[sec], src=src, opts=form_options(kind),
                                field_names=FIELD_NAMES, tpl=MT.BY_ID.get(request.args.get("tpl")) if magic and not rid else None,
                                variants=(record(kind, rid) or {}).get("variants") if magic and rid else None,
-                               item_sec=ITEM_SEC_NAMES, own=is_own(rid) if rid else True,
+                               item_sec=dict(ITEM_SEC_NAMES, gear="Инструмент") if sec == TOOLS else ITEM_SEC_NAMES, own=is_own(rid) if rid else True,
                                cur_name=(record(kind, rid) or {}).get("name", "") if rid else "",
                                row=row_of(kind, rid) if rid else None)
 
@@ -1595,10 +1601,10 @@ def install_pages(a):
         if request.method == "POST":
             raw = posted()
             if kind == "item":
-                raw["section"] = sec
+                raw["section"] = shelf(sec)
             v, errors = clean(kind, raw)
             if errors:
-                return page(kind, sec, None, v, None, errors, NEW_TITLE[kind]), 400
+                return page(kind, sec, None, v, None, errors), 400
             db = get_db()
             rid = create(db, kind, v, uid())
             db.commit()
@@ -1613,20 +1619,20 @@ def install_pages(a):
                 v["like"] = src
             v["name"] = f"{v['name']} (своя)" if kind != "item" else f"{v['name']} (своё)"
         else:
-            v = view(kind, new_record(kind, sec if kind == "item" else None))
-        return page(kind, sec, None, v, None, title=NEW_TITLE[kind], src=src_rec)
+            v = view(kind, dict(new_record(kind, shelf(sec) if kind == "item" else None), **({"kind": "tool", "tool_group": "artisan"} if sec == TOOLS else {})))
+        return page(kind, sec, None, v, None, src=src_rec)
 
     def magic_new(src_rec):
         """Свой магический предмет: заготовка (?tpl=), готовый предмет (?name= / ?from=&v=&b=) или страница выбора."""
         tpl, name = request.args.get("tpl") or "", request.args.get("name") or ""
         if tpl == "blank" or tpl in MT.BY_ID:
             rec = dict(new_record("item", MI.SECTION), **(MT.BY_ID[tpl]["v"] if tpl in MT.BY_ID else {}))
-            return page("item", MI.SECTION, None, view("item", rec), None, title=NEW_MAGIC)
+            return page("item", MI.SECTION, None, view("item", rec), None)
         var = base = None
         if name.strip():
             src_rec, var, base = MI.ready(name) or (None, None, None)
             if not src_rec:
-                flash(f"«{name.strip()[:80]}» нет среди магических предметов: выберите из подсказок.", "error")
+                flash(f"«{name.strip()[:100]}» нет среди магических предметов: выберите из подсказок.", "error")
         elif src_rec:
             var = next((x for x in src_rec.get("variants") or [] if x["k"] == request.args.get("v")), None)
             base = MI.base_of(request.args.get("b"))[1]
@@ -1638,23 +1644,23 @@ def install_pages(a):
             var = src_rec["variants"][0]
         rec = MI.flat(src_rec, var, base) if src_rec.get("mtype") else MI.as_magic(src_rec)
         v = view("item", dict(rec, section=MI.SECTION))
-        v["name"] = f"{rec['name']} (своё)"[:80]
+        v["name"] = f"{rec['name']} (своё)"[:100]
         if src_rec["id"] in BASE["item"] and src_rec.get("mtype"):
             v["like"] = src_rec["id"] + (":" + var["k"] if var else "")
-        return page("item", MI.SECTION, None, v, None, title=NEW_MAGIC, src=dict(src_rec, var=var, base_id=base["id"] if base else ""))
+        return page("item", MI.SECTION, None, v, None, src=dict(src_rec, var=var, base_id=base["id"] if base else ""))
 
     @app.route("/ref/<sec>/<rid>/edit", methods=["GET", "POST"])
     @a.admin_required
     def hb_edit(sec, rid):
         kind = kind_of(sec)
         rec = record(kind, rid)
-        if not rec or (kind == "item" and (rec.get("section") or "gear") != sec):
+        if not rec or (kind == "item" and (rec.get("section") or "gear") != shelf(sec)) or (sec == TOOLS and not is_tool(rid)):
             abort(404)
         base = base_view(kind, rid)
         if request.method == "POST":
             v, errors = clean(kind, posted(), rid)
             if errors:
-                return page(kind, sec, rid, v, base, errors, EDIT_TITLE[kind]), 400
+                return page(kind, sec, rid, v, base, errors), 400
             db = get_db()
             was = FT.item_texts(rid) if kind == "item" else None
             save(db, kind, rid, v, uid())
@@ -1663,7 +1669,7 @@ def install_pages(a):
             db.commit()
             flash("Сохранено. Правка действует на всём сайте." if base else "Сохранено.", "ok")
             return redirect(back_url(sec, rid))
-        return page(kind, sec, rid, view(kind, rec), base, title=EDIT_TITLE[kind])
+        return page(kind, sec, rid, view(kind, rec), base)
 
     @app.route("/ref/languages/table", methods=["GET", "POST"])
     @a.admin_required
@@ -1675,8 +1681,8 @@ def install_pages(a):
             for _title, rows in reference.languages_table():
                 for r in rows:
                     old = view("language", record("language", r["id"]))
-                    new = dict(old, who=_line(request.form.get("who-" + r["id"], old["who"]), 160),
-                               script=_line(request.form.get("script-" + r["id"], old["script"]), 60))
+                    new = dict(old, who=_line(request.form.get("who-" + r["id"], old["who"]), 200),
+                               script=_line(request.form.get("script-" + r["id"], old["script"]), 75))
                     if new != old:
                         save(db, "language", r["id"], new, uid())
                         n += 1
@@ -1743,7 +1749,7 @@ def install_pages(a):
         if not row or not rec or row["status"] != "offer" or act not in ("accept", "alias", "drop"):
             flash("Это уже решено.", "error")
             return redirect(url)
-        to, to_name = None, " ".join((request.form.get("to") or "").split())[:80]
+        to, to_name = None, " ".join((request.form.get("to") or "").split())[:100]
         if act == "alias":
             targets = L.alias_targets(offer_kind(kind, rec))
             to, to_name = next(((x, n) for n, x in targets.items() if key_of(n) == key_of(to_name) and x != rid), (None, to_name))

@@ -289,7 +289,7 @@ def install(a):
                 flash(f"Сессия {number} уже есть, выберите другой номер.", "error")
                 number = s["number"]
             db.execute("UPDATE sessions SET number = ?, title = ?, date = ?, prep = ?, updated_at = ? WHERE id = ?",
-                       (number, f.get("title", "").strip()[:200], f.get("date", "").strip()[:40],
+                       (number, f.get("title", "").strip()[:240], f.get("date", "").strip()[:40],
                         json.dumps(p, ensure_ascii=False), now(), sid))
             a.chapter_save(sid, f)       # «Новая глава»: номер главы и дата в мире для заставки (turntables/chapter.py)
             db.commit()
@@ -323,7 +323,7 @@ def install(a):
             return None, f"«{up.filename}» больше {FILE_MAX_BYTES // (1024 * 1024)} МБ."
         name = f"{uuid.uuid4().hex}.{ext}"
         up.save(os.path.join(FILE_DIR, name))
-        title = os.path.splitext(os.path.basename(up.filename))[0][:120] or KIND_NAMES[kind]
+        title = os.path.splitext(os.path.basename(up.filename))[0][:150] or KIND_NAMES[kind]
         fid = get_db().execute("INSERT INTO session_files (campaign_id, session_id, kind, name, file, size, created_at)"
                                " VALUES (?, ?, ?, ?, ?, ?, ?)", (cid, sid, kind, title, name, size, now())).lastrowid
         return fid, kind
@@ -368,7 +368,7 @@ def install(a):
             meta["peaks"] = [round(max(0.0, min(1.0, float(p))), 3) for p in j["peaks"][:400] if isinstance(p, (int, float))]
         for k in ("title", "artist", "album"):
             if isinstance(j.get(k), str):
-                meta[k] = " ".join(j[k].split())[:120]
+                meta[k] = " ".join(j[k].split())[:150]
         cover = j.get("cover")
         if isinstance(cover, int) and get_db().execute(
                 "SELECT 1 FROM session_files WHERE id = ? AND session_id = ? AND kind = 'image'", (cover, r["session_id"])).fetchone():
@@ -381,7 +381,7 @@ def install(a):
     @a.admin_required
     def session_file_edit(fid):
         r = get_file(fid)
-        name = " ".join(request.form.get("name", "").split())[:120]
+        name = " ".join(request.form.get("name", "").split())[:150]
         if name:
             get_db().execute("UPDATE session_files SET name = ? WHERE id = ?", (name, fid))
             get_db().commit()
@@ -500,7 +500,7 @@ def install(a):
         """Предпросмотр без сохранения: here — вернуть показ этой странице; tv — показать на телевизоре."""
         s, files = get_session(cid, sid), session_files(sid)
         p = own_files(prep_from_form(request.form, prep_of(s)), files_map(files))
-        steps = I.timeline(p, files_map(files), request.form.get("title", s["title"]).strip()[:200],
+        steps = I.timeline(p, files_map(files), request.form.get("title", s["title"]).strip()[:240],
                            a.int_field("number", s["number"], 0, 9999), splash=a.chapter_start(cid, s, form=request.form))
         if not steps:
             return {"ok": False, "error": "Во вступлении нет ни одного включённого блока."}, 400

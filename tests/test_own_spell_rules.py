@@ -289,8 +289,8 @@ ok(banish not in A.spell_hints and not D.SPELLS_BY_ID[banish]["rules"], "пра�
 ok(A.spell_hints.get("power-word-kill"), "подсказки справочных заклинаний на месте")
 
 # ---------------------------------------------------------------- игрок предлагает своё заклинание
-ok("Предложить своё" in text(pl.get("/ref/spells")) and "Предложить своё на его основе" in text(pl.get("/spell/fireball")),
-   "игроку — «Предложить своё» в справочнике и на странице заклинания")
+ok("Предложить заклинание" in text(pl.get("/ref/spells")) and "Предложить на основе" in text(pl.get("/spell/fireball")),
+   "игроку — «Предложить заклинание» в справочнике и на странице заклинания")
 ok(pl.get("/spells/offer").status_code == 200 and "Вы пока ничего не предлагали" in text(pl.get("/spells/offer")), "пустой список предложений")
 page = text(pl.get("/spells/offer/new"))
 ok("Отправить Мастеру" in page and 'name="for"' in page and 'name="status"' not in page and "Торин" in page and "Элара" not in page,

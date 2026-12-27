@@ -87,7 +87,7 @@ def install(a, K):
         if err:
             os.remove(tmp)
             return None, None, err
-        info.update(size=size, name=os.path.basename(up.filename or "")[:80])
+        info.update(size=size, name=os.path.basename(up.filename or "")[:100])
         return tmp, info, None
 
     def put(mid, tmp, info):

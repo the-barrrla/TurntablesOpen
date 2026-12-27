@@ -20,7 +20,7 @@
       <label class="check"><input type="checkbox" name="unid" value="1" data-mg-unid> <span>Не опознан</span></label>
       <label class="check"><input type="checkbox" name="cursed" value="1"{{ ' checked' if e.cursed }}> <span>Проклят</span></label>
     </div>
-    <label class="mg-f" data-mg-shown hidden>Что видят игроки<input name="unid_name" maxlength="80" placeholder="Например: Странный меч" autocomplete="off"></label>
+    <label class="mg-f" data-mg-shown hidden>Что видят игроки<input name="unid_name" maxlength="100" placeholder="Например: Странный меч" autocomplete="off"></label>
     <p class="mg-foot"><button class="btn btn-small">Выдать</button> <span class="muted small" data-mg-line>{{ give.first }}</span></p>
   </form>
   {% else %}<p class="muted small">В кампании «{{ give.camp.name }}» пока нет героев.</p>{% endif %}

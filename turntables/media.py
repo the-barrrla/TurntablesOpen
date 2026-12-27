@@ -24,6 +24,8 @@ import secrets
 
 from flask import abort, g, get_template_attribute, request, send_from_directory, url_for
 
+from turntables import pic_safe
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS media (                -- фото к статьям справочника и вики (turntables/media.py)
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -135,8 +137,10 @@ def install(a):
         if size > MAX_MB * 1024 * 1024:
             raise ValueError(f"«{file.filename}» больше {MAX_MB} МБ.")
         try:
-            src = ImageOps.exif_transpose(Image.open(file.stream))
+            src = ImageOps.exif_transpose(pic_safe.open_image(file.stream, (1600, 1600)))       # холст проверяется до разбора
             src.load()
+        except pic_safe.TooBig as e:
+            raise ValueError(e.text(file.filename))
         except Exception:  # noqa: BLE001
             raise ValueError(f"«{file.filename}» — не картинка. Подойдут JPG, PNG, WebP или GIF.")
         src = src.convert("RGBA" if "A" in src.getbands() or src.mode == "P" else "RGB")
@@ -222,7 +226,7 @@ def install(a):
             st = "Больше не фишка на поле." if r["on_field"] else "Теперь это фишка существа на поле."
             bump_fields(db)
         elif act == "caption":
-            db.execute("UPDATE media SET caption = ? WHERE id = ?", (" ".join(request.form.get("caption", "").split())[:120], mid))
+            db.execute("UPDATE media SET caption = ? WHERE id = ?", (" ".join(request.form.get("caption", "").split())[:150], mid))
             st = "Подпись сохранена."
         elif act in ("up", "down", "main"):
             ids = [x["id"] for x in db.execute("SELECT id FROM media WHERE target = ? ORDER BY pos, id", (target,))]

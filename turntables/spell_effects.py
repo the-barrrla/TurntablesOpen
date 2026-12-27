@@ -324,7 +324,7 @@ def install(a):
                 return True
             contagion.start(T, st, ctx, pub, f.get("contagion"), c["dc"], notes, src=c["actor"], src_name=c["a_pub"], **lasting(c["wt"], contagion.DAYS7))
         elif sp == "bestow-curse":
-            note = " ".join(str(f.get("note") or "").split())[:120]
+            note = " ".join(str(f.get("note") or "").split())[:150]
             put_mark(st, sp, "Проклятие" + (f": {note}" if note else ""), conc={"src": c["actor"], "spell": name}, src=c["actor"],
                      src_name=c["a_pub"])
             notes.append(f"{pub}: на цели «Проклятие».")

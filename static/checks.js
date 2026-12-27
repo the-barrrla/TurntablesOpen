@@ -46,7 +46,7 @@
         '<div class="rq-dice"><label class="rq-die"><span class="rq-d1">Выпало на к20</span><input name="d1" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label>' +
         '<label class="rq-die rq-d2 d2" hidden><span>Вторая кость</span><input name="d2" type="number" min="1" max="20" inputmode="numeric" autocomplete="off" placeholder="—"></label></div>' +
         '<div class="chk-extras rq-extras"></div><p class="rq-sum" aria-live="polite"></p>' +
-        '<details class="roll-note-box"><summary class="linkbtn small">Заметка в лог</summary><input name="note" maxlength="120" placeholder="напр. ищет ловушки у двери" aria-label="Заметка в лог"></details>' +
+        '<details class="roll-note-box"><summary class="linkbtn small">Заметка в лог</summary><input name="note" maxlength="150" placeholder="напр. ищет ловушки у двери" aria-label="Заметка в лог"></details>' +
         '<div class="row check-btns"><button class="btn">' + ic('u-scroll') + ' Записать в лог</button><button type="button" class="btn btn-ghost roll-close">Закрыть</button></div>' +
         '<p class="muted small roll-msg" role="status"></p></form>';
     } else {

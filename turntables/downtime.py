@@ -502,13 +502,13 @@ def install(a):
             save_row(t.row, t.data)
             return
         elif op == "comp":
-            text = " ".join((f.get("text") or "").split())[:300]
+            text = " ".join((f.get("text") or "").split())[:360]
             state = f.get("v") if f.get("v") in ("shown", "later", "drop") else "gm"
             if state in ("shown", "later") and not text:
                 raise Stop("Впишите, что случилось, или выберите строку из таблицы.")
             x.update(cst=state, ct=text)
         elif op == "note":
-            x["note"] = " ".join((f.get("text") or "").split())[:240]
+            x["note"] = " ".join((f.get("text") or "").split())[:300]
         else:
             raise Stop("Неизвестная команда.")
         settle(t, chid, x)
@@ -599,7 +599,7 @@ def install(a):
             raise Stop("Сейчас идёт отдых. Сначала завершите его.")
         days = R.int_in(f.get("days"), 1, R.MAX_DAYS, 7)
         g._dt_nums = nums = a.campaign_rules(cid)["nums"]
-        place = " ".join((f.get("place") or "").split())[:80]
+        place = " ".join((f.get("place") or "").split())[:100]
         did = db.execute("INSERT INTO downtimes (campaign_id, days, place, data, created_at) VALUES (?, ?, ?, ?, ?)",
                          (cid, days, place, dumps({"from": world_time(cid), "waive": f.get("waive") == "1", "full": days, "nums": RN.snap(nums)}), a.now())).lastrowid
         for i in ids:
@@ -682,7 +682,7 @@ def install(a):
         p = x["p"]
         if x["id"] == "scroll":
             form = inventory.catalog_form(inventory.GEAR[f"spell-scroll-{p.get('lvl', 1)}"]["name"])
-            form.update(name=f"Свиток заклинания: {p.get('n')}", notes=(form.get("notes") or "")[:900])
+            form.update(name=f"Свиток заклинания: {p.get('n')}", notes=(form.get("notes") or "")[:1100])
         elif p.get("kind") in ("own", "magic"):
             rar = next((n for k, n in R.RARITY if k == p.get("rar")), "")
             form = {"name": p.get("name") or "Своя вещь", "kind": "consumable" if p.get("cons") else "gear", "qty": str(p.get("qty") or 1),

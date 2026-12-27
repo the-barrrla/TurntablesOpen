@@ -191,7 +191,7 @@ def _cell(c, nstyles):
     n = c.get("n")
     if isinstance(n, bool) or (isinstance(n, (int, float)) and math.isfinite(n)):
         o["n"] = n
-    for k, ok in (("f", lambda x: x.startswith("=") and len(x) <= 4000), ("h", lambda x: URL_RE.match(x) and len(x) <= 2000),
+    for k, ok in (("f", lambda x: x.startswith("=") and len(x) <= MAX_TEXT), ("h", lambda x: URL_RE.match(x) and len(x) <= 2000),
                   ("d", lambda x: ISO_RE.match(x))):
         if isinstance(c.get(k), str) and ok(c[k]):
             o[k] = c[k]
@@ -624,7 +624,7 @@ def from_xlsx(data):
                 continue
             cell = _xl_value(val, cf.number_format)
             if formula:
-                cell["f"] = formula[:4000]
+                cell["f"] = formula[:MAX_TEXT]
             sidx = pool.add(st)
             if sidx is not None:
                 cell["s"] = sidx
@@ -738,7 +738,7 @@ def _univer_cell(cell, styles_src, pool):
             num = int(x) if x.is_integer() and abs(x) < 1e15 else x
             out.update(v=fmt_number(num, pattern), n=num)
     if isinstance(cell.get("f"), str) and cell["f"].startswith("="):
-        out["f"] = cell["f"][:4000]
+        out["f"] = cell["f"][:MAX_TEXT]
     st = _univer_style(style)
     sidx = pool.add(st)
     if sidx is not None:
@@ -1144,6 +1144,12 @@ def view_sheets(data, admin, known=None):
     ctx, css = _Ctx(admin, known), styles_css(data)
     return [{"name": sh["name"], "hidden": bool(sh.get("hidden")), "html": table_html(sh, css, ctx)}
             for sh in visible_sheets(data, admin)]
+
+
+def embed_target(target, known, admin):
+    """Таблица, которую раскрыла бы вставка ![[Таблица#Лист|A1:C5]], или None: цель — не таблица либо скрыта от зрителя."""
+    art = known.get(A.key_of(A.link_target(" ".join(target.partition("#")[0].split()), known)))
+    return art if art is not None and art["kind"] == KIND and (admin or not art["is_secret"]) else None
 
 
 def embed_html(target, rest, known, admin):

@@ -1,7 +1,7 @@
 {# Симптомы: что чувствует герой, что начнёт действовать, кто это увидит. #}
 <form class="aff-form aff-two" data-aff-form action="{{ url_for('ill_show', aid=x.id) }}">
   <div>
-    <label class="aff-f"><span>Что чувствует герой (можно переписать)</span><textarea name="feel" rows="3" maxlength="400" data-aff-mirror="feel">{{ feel }}</textarea></label>
+    <label class="aff-f"><span>Что чувствует герой (можно переписать)</span><textarea name="feel" rows="3" maxlength="500" data-aff-mirror="feel">{{ feel }}</textarea></label>
     <fieldset class="aff-f"><legend>Что начнёт действовать</legend>
       <div class="aff-list">{% for e in fx %}{{ ap.opt('fx', e.t ~ (' на ' ~ e.die if e.die else ''), e.s, True, e.id) }}{% else %}<p class="aff-note-s">Только самочувствие: штрафов у этой болезни нет.</p>{% endfor %}</div>
     </fieldset>

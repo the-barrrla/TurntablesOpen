@@ -21,7 +21,8 @@
   function nameOf(k) { var l = boxes().filter(function (i) { return i.value === k; })[0]; return l ? l.closest('label').querySelector('.t-name').textContent.trim() : ''; }
   function opt() { var s = F.srcSelect(); return s ? s.selectedOptions[0] : null; }
   function srcId() { var s = F.srcSelect(); return s ? s.id : ''; }
-  function tab() { var t = F.type(), id = srcId(); return id === 'src-monster' || id === 'src-weapon' || (t === 'feature' && D.mon) ? 'attack' : t; }
+  // у существа действие со спасброском записывается как «Умение», а выбирают его на вкладке атак; у напарника есть и своя вкладка «Умение» (умения класса)
+  function tab() { var t = F.type(), id = srcId(); return id === 'src-monster' || id === 'src-weapon' || (t === 'feature' && D.mon && !$('src-feature')) ? 'attack' : t; }
   function effect() { return (f.querySelector('input[name=effect]:checked') || {}).value || 'none'; }
   function spell() { return tab() === 'spell' && V.src && !V.own ? F.curSpell() : null; }
   function nums() { var s = spell(); return s && s.nums || null; }

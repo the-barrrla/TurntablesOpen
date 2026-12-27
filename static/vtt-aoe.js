@@ -167,7 +167,7 @@ window.VTTAoe = function (api) {
       if (EDIT) h += '<label class="switch"><input type="checkbox" data-ab-at' + (o.at != null ? ' checked' : '') + '><span class="slider"></span> Ездит с фишкой' + (o.at != null && S.tokens[o.at] ? ': ' + esc(S.tokens[o.at].name) : '') + '</label>';
       if (EDIT && o.zone && !o.sp && o.actor) h += '<label class="switch"><input type="checkbox" data-ab-conc' + (o.zone.conc ? ' checked' : '') + '><span class="slider"></span> Пока концентрация</label>';
       if (EDIT && o.zone) h += zoneBlock(o);
-      if (EDIT && o.zone && (!rule || !rule.ok || !rule.when.length)) h += '<label class="va-zone">Подсказка вам, когда фишка войдёт <input data-ab-ztext maxlength="200" value="' + esc(o.zone.text || '') + '" placeholder="4к4 рубящего при входе и в начале хода"></label>';
+      if (EDIT && o.zone && (!rule || !rule.ok || !rule.when.length)) h += '<label class="va-zone">Подсказка вам, когда фишка войдёт <input data-ab-ztext maxlength="240" value="' + esc(o.zone.text || '') + '" placeholder="4к4 рубящего при входе и в начале хода"></label>';
       if (EDIT && !o.sp && U.saves) h += '<details class="va-ask"' + (ask.open ? ' open' : '') + '><summary class="vtt-muted">Спасброски без заклинателя: ловушка, обвал, взрыв</summary><div class="va-askrow">' +
         '<label>Спасбросок<select data-ask="ab">' + opts(ABS, ask.ab) + '</select></label><label>Сл<input type="number" min="1" max="40" inputmode="numeric" data-ask="dc" value="' + esc(ask.dc) + '" placeholder="15"></label>' +
         '<label>Урон<input data-ask="dice" maxlength="12" value="' + esc(ask.dice) + '" placeholder="8к6"></label><label>Вид<select data-ask="dt">' + opts(DT, ask.dt) + '</select></label></div>' +
@@ -184,7 +184,7 @@ window.VTTAoe = function (api) {
         (s.t === 'line' ? seg([[5, 'ширина 5'], [10, '10']], s.w || 5, 'data-ab-w') : '') + '</div>' +
         '<div class="row"><label class="vtt-sel">Цвет <select data-ab-color>' + Object.keys(COLOR).map(function (k) { return '<option value="' + k + '"' + (k === ((o && o.color) || draft.color) ? ' selected' : '') + '>' + COLOR[k] + '</option>'; }).join('') + '</select></label>' +
         '<label class="switch"><input type="checkbox" data-ab-wrap' + ((o ? o.wrap : draft.wrap) ? ' checked' : '') + '><span class="slider"></span> Огибает углы</label>' +
-        '<label class="vtt-sel">Название <input data-ab-name maxlength="40" value="' + esc((o && o.name) || draft.name) + '" placeholder="Огненный шар"></label></div>';
+        '<label class="vtt-sel">Название <input data-ab-name maxlength="50" value="' + esc((o && o.name) || draft.name) + '" placeholder="Огненный шар"></label></div>';
       if (o || draft.sp) h += '</details>';
       if (!o) h += '<p class="vtt-muted">' + (draft.ride && casterTok() ? 'Коснитесь поля: область встанет вокруг фишки и поедет вместе с ней. ' : draft.me && casterTok() ? 'Протяните по полю в нужную сторону: область начнётся от фишки. ' : 'Протяните по полю от точки начала в нужную сторону. ') + (draft.sp && EDIT ? '' : EDIT ? 'Чтобы «Открыть действие» знало заклинателя, сначала выделите его фишку.' : 'Область увидят все; применяет её Мастер.') + '</p>';
     }

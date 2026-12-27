@@ -1049,7 +1049,7 @@ def install(a):
                     db().execute("UPDATE ritual_run SET sign=?,intro=?,room=?,sid=? WHERE id=?",
                                  (sign, scene_id(f.get("intro"), INTROS), scene_id(f.get("room"), ROOMS), sid or r["sid"], rid))
                 if f.get("setup_form"):     # подсказки и тихие планшеты — в форме «Подготовки сессии»
-                    db().execute("UPDATE ritual_run SET hints=?,quiet=? WHERE id=?", (f.get("hints", "")[:4000], int(bool(f.get("quiet"))), rid))
+                    db().execute("UPDATE ritual_run SET hints=?,quiet=? WHERE id=?", (f.get("hints", "")[:5000], int(bool(f.get("quiet"))), rid))
                 if sign or act == "setup":
                     # знак сбора — это знак кампании: он же встанет на сайте (turntables/campaign_sign.py)
                     db().execute("UPDATE campaigns SET sign=? WHERE id=?", (sign, cid))
@@ -1095,7 +1095,7 @@ def install(a):
                     )
                 db().execute(
                     "UPDATE ritual_run SET phase='gather',hold=?,quiet=?,hints=?,start=? WHERE id=?",
-                    ("hold" in request.form, "quiet" in request.form, request.form.get("hints", r["hints"] or "")[:4000],
+                    ("hold" in request.form, "quiet" in request.form, request.form.get("hints", r["hints"] or "")[:5000],
                      own_start(r), r["id"]),
                 )
             elif act == "sign" and r["phase"] == "draft":
@@ -1112,7 +1112,7 @@ def install(a):
             elif act == "quiet":
                 db().execute("UPDATE ritual_run SET quiet=1-quiet WHERE id=?", (r["id"],))
             elif act == "hints":
-                db().execute("UPDATE ritual_run SET hints=? WHERE id=?", (request.form.get("hints", "")[:4000], r["id"]))
+                db().execute("UPDATE ritual_run SET hints=? WHERE id=?", (request.form.get("hints", "")[:5000], r["id"]))
             elif act == "cancel":
                 # отмена — только явная: удаляются аккаунты новичков этого сбора, в кампанию никто не попадает;
                 # игроки с аккаунтом просто больше не в сборе

@@ -134,15 +134,15 @@ def normalize(raw):
             u = c.get("until")
             if isinstance(u, dict) and u.get("when") in ("start", "end") and isinstance(u.get("who"), str):
                 item["until"] = {"who": u["who"][:40], "when": u["when"], "skip": _int(u.get("skip"), 0, 0, 1),
-                                 "label": str(u.get("label", ""))[:60]}
+                                 "label": str(u.get("label", ""))[:75]}
             sv = c.get("save")
             if isinstance(sv, dict) and sv.get("ab") in SAVE_ABILITIES and sv.get("when") in SAVE_WHEN:
                 item["save"] = {"ab": sv["ab"], "dc": _int(sv.get("dc"), 10, 1, 40), "when": sv["when"]}
             if c.get("brk") in ("harm", "cast"):
-                item.update(brk=c["brk"], by=str(c.get("by") or "")[:60])
+                item.update(brk=c["brk"], by=str(c.get("by") or "")[:75])
             ln = c.get("conc")          # состояние держит чья-то концентрация (turntables/conc_holds.py)
             if isinstance(ln, dict) and isinstance(ln.get("src"), str) and str(ln.get("spell") or "").strip():
-                item["conc"] = {"src": ln["src"][:40], "spell": str(ln["spell"]).strip()[:80]}
+                item["conc"] = {"src": ln["src"][:40], "spell": str(ln["spell"]).strip()[:100]}
                 if ln.get("id"):
                     item["conc"]["id"] = str(ln["id"])[:16]
                 if ln.get("last"):
@@ -154,7 +154,7 @@ def normalize(raw):
     st["exh_chase"] = min(st["exhaustion"], _int(raw.get("exh_chase"), 0, 0, 6))
     c = raw.get("conc")
     if isinstance(c, dict) and str(c.get("spell") or "").strip():
-        st["conc"] = {"spell": str(c["spell"]).strip()[:80], "rounds": _int(c.get("rounds"), None, 1, 99999),
+        st["conc"] = {"spell": str(c["spell"]).strip()[:100], "rounds": _int(c.get("rounds"), None, 1, 99999),
                       "of": _int(c.get("of"), None, 1, 99999)}      # of — сколько раундов было в начале (нить в трекере)
         if _int(c.get("lvl"), 0, 0, 9):          # каким кругом наложено: от него растёт урон зоны на поле (turntables/vtt_zones.py)
             st["conc"]["lvl"] = _int(c.get("lvl"), 0, 0, 9)
@@ -183,7 +183,7 @@ def normalize(raw):
         if isinstance(r, dict) and str(r.get("name") or "").strip():
             mx = _int(r.get("max"), 1, 0, 999)
             res.append({"key": r.get("key") if isinstance(r.get("key"), str) else None,
-                        "name": str(r["name"]).strip()[:60], "max": mx,
+                        "name": str(r["name"]).strip()[:75], "max": mx,
                         "cur": _int(r.get("cur"), mx, 0, 999),
                         "reset": r.get("reset") if r.get("reset") in ("short", "long", "none", "zero") else "long"})
     st["resources"] = res
@@ -596,6 +596,19 @@ def _remove_condition(st, key):
     st["conditions"] = [c for c in st["conditions"] if c["key"] != key]
 
 
+def counter_index(st, ctx, key):
+    """Номер счётчика класса в трекере по ключу. Счётчика ещё нет — заводится полным, как по кнопке «+ Ресурсы класса»:
+    окно «Действие» тратит его при первом же применении умения. Такого счётчика у существа нет → −1."""
+    i = next((n for n, r in enumerate(st["resources"]) if r.get("key") == key), None)
+    if i is not None:
+        return i
+    p = next((x for x in ctx.presets if x[0] == key), None)
+    if p is None:
+        return -1
+    st["resources"].append({"key": p[0], "name": p[1], "max": p[2], "cur": D.filled(p), "reset": p[3] if len(p) > 3 else "long"})
+    return len(st["resources"]) - 1
+
+
 def sync_resources(st, ctx):
     """Максимум ресурсов класса пересчитывается по уровню; свои ресурсы — как задал игрок."""
     pm = {p[0]: p for p in ctx.presets}
@@ -974,7 +987,7 @@ def set_effects(st, ctx, conds, exhaustion, notes):
 
 
 def start_concentration(st, ctx, spell, rounds, notes):
-    spell = (spell or "").strip()[:80]
+    spell = (spell or "").strip()[:100]
     if not spell:
         return
     if has_incap(st):
@@ -1421,7 +1434,7 @@ def apply(st, ctx, form, notes):
             main.append(f"{name}: после отдыха вернулись кости хитов: "
                         + ", ".join(f"{r['got']}к{r['die']}" for r in MC.back_view(st, ctx.dice) or [] if r["got"]))
     elif op == "res_add":
-        rname = (form.get("name") or "").strip()[:60]
+        rname = (form.get("name") or "").strip()[:75]
         if rname:
             mx = _int(form.get("max"), 1, 1, 999)
             st["resources"].append({"key": None, "name": rname, "max": mx, "cur": mx,

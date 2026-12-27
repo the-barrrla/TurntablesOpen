@@ -76,7 +76,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="mode" value="image">
       <fieldset>
         <legend>Из картинки или видео</legend>
-        <label>Название <input name="title" maxlength="80" placeholder="Логово культа, 1 этаж"></label>
+        <label>Название <input name="title" maxlength="100" placeholder="Логово культа, 1 этаж"></label>
         <input type="file" name="file" accept="{{ PICTURE_ACCEPT }},video/mp4,video/webm,.m4v" data-hint="картинка, SVG, PSD или видео" data-svg="pic" required data-drop-target="Карта боя или подземелья|картинка до 40 МБ, PSD и видео до 150 МБ|u-map">
         {{ sfile_pick(c.id, 'image,video') }}
         <p class="muted small">Если на карте нарисована сетка, сайт найдёт её сам — останется проверить. Нет сетки — выровняете на поле за три касания. Размер в клетках в названии файла («Склеп 30x20.png») тоже кладёт сетку сам.</p>
@@ -87,7 +87,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="mode" value="uvtt">
       <fieldset>
         <legend>Файл Universal VTT со стенами и дверями</legend>
-        <label>Название <input name="title" maxlength="80" placeholder="Как в файле"></label>
+        <label>Название <input name="title" maxlength="100" placeholder="Как в файле"></label>
         <input type="file" name="file" accept=".dd2vtt,.uvtt,.df2vtt" required>
         <p class="muted small">Файлы <b>.dd2vtt</b>, <b>.uvtt</b>, <b>.df2vtt</b> из Dungeondraft, Dungeon Alchemist, DungeonFog: картинка, сетка, стены и двери встанут сами. До 80 МБ. Видео той же карты потом добавите на поле: ⋯ → «Видео поля».</p>
         <div><button class="btn">Импортировать</button></div>
@@ -101,7 +101,7 @@
           {% for k, v in patterns.items() %}<label><input type="radio" name="pattern" value="{{ k }}" {{ 'checked' if loop.first }}><span style="background: rgb({{ v[1]|join(',') }})">{{ v[0] }}</span></label>{% endfor %}
         </div>
         <div class="row">
-          <label>Название <input name="title" maxlength="80" placeholder="Засада на дороге"></label>
+          <label>Название <input name="title" maxlength="100" placeholder="Засада на дороге"></label>
           <label>Клеток в ширину <input name="cols" type="number" min="5" max="100" value="30" inputmode="numeric"></label>
           <label>в высоту <input name="rows" type="number" min="5" max="100" value="20" inputmode="numeric"></label>
         </div>

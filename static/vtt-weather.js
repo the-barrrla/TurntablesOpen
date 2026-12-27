@@ -28,7 +28,12 @@
     function wx() { return (S.field || {}).weather || null; }
 
     function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; if (cv) { cv.remove(); cv = ctx = null; } parts = []; }
-    function size() { if (!cv) return; var r = window.devicePixelRatio > 1 && !TV ? 1.5 : 1; cv.width = Math.round(stage.clientWidth * r); cv.height = Math.round(stage.clientHeight * r); cv._r = r; }
+    function size() {
+      if (!cv) return;
+      var r = window.devicePixelRatio > 1 && !TV ? 1.5 : 1;
+      cv._w = stage.clientWidth; cv._h = stage.clientHeight; cv._r = r;
+      cv.width = Math.round(cv._w * r); cv.height = Math.round(cv._h * r);
+    }
     function spawn(k, any) {
       var w = stage.clientWidth, h = stage.clientHeight, up = k.v < 0;
       return {x: Math.random() * (w + 400) - 200, y: any ? Math.random() * h : (up ? h + 20 : -20 - Math.random() * 60), z: .6 + Math.random() * .8, ph: Math.random() * 6.28, life: Math.random()};
@@ -46,7 +51,11 @@
         raf = requestAnimationFrame(frame);
         if (document.hidden) { last = 0; return; }
         var dt = last ? Math.min(.05, (t - last) / 1000) : .016; last = t;
-        var W = stage.clientWidth, H = stage.clientHeight, r = cv._r || 1, slant = k.slant + wind * (k.shape === 'line' ? .5 : 1.5), sp = k.v * (1 + wind * .35);
+        var W = stage.clientWidth, H = stage.clientHeight;
+        // поле меняет высоту и без изменения окна: в бою у игрока появляются лента инициативы и панель хода. Слой растёт и
+        // сжимается вместе с ним, иначе строки ниже поля никто не стирает и снег копится в них полосой
+        if (W !== cv._w || H !== cv._h) size();
+        var r = cv._r || 1, slant = k.slant + wind * (k.shape === 'line' ? .5 : 1.5), sp = k.v * (1 + wind * .35);
         ctx.setTransform(r, 0, 0, r, 0, 0); ctx.clearRect(0, 0, W, H);
         ctx.fillStyle = ctx.strokeStyle = k.c; ctx.lineCap = 'round';
         if (k.glow) { ctx.shadowColor = 'rgba(255,140,40,.9)'; ctx.shadowBlur = 6; }

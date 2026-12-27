@@ -134,7 +134,7 @@
             (m.sub && m.sub !== m.name ? ' <small>(' + esc(m.sub) + ')</small>' : '') + ' · <small>' + esc(m.at) + '</small>' + ticks + '</span>' +
             '<span class="chat-text">' + esc(m.text) + '</span></div>';
         }).join('') || '<p class="muted small">Сообщений нет.</p>') + '</div>' +
-        (data.can_write ? '<form class="chat-form">' + asPicker() + '<textarea name="text" rows="2" maxlength="1000" placeholder="Сообщение от лица персонажа…" required></textarea>' +
+        (data.can_write ? '<form class="chat-form">' + asPicker() + '<textarea name="text" rows="2" maxlength="1200" placeholder="Сообщение от лица персонажа…" required></textarea>' +
           '<button class="btn btn-small chat-send"><span>Отправить</span><svg class="chat-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></form>'
           : '<p class="muted small chat-ro">' + ic('u-eye') + ' Вы видите эту переписку как Мастер, но не участвуете в ней.</p>');
       var box = body.querySelector('.chat-msgs'); box.scrollTop = box.scrollHeight;
@@ -160,8 +160,8 @@
           return '<label class="check"><input type="checkbox" name="to" value="' + (p.admin ? 'gm' : p.id) + '"> <b>' + esc(p.name) + '</b>' +
             (p.sub && p.sub !== p.name ? ' <span class="muted small">' + esc(p.sub) + '</span>' : '') + '</label>';
         }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join('') + '</div>' +
-        '<label>Название группы <span class="muted small">(необязательно)</span><input name="title" maxlength="60"></label>' +
-        asPicker() + '<label>Сообщение<textarea name="text" rows="3" maxlength="1000" required placeholder="От лица персонажа…"></textarea></label>' +
+        '<label>Название группы <span class="muted small">(необязательно)</span><input name="title" maxlength="75"></label>' +
+        asPicker() + '<label>Сообщение<textarea name="text" rows="3" maxlength="1200" required placeholder="От лица персонажа…"></textarea></label>' +
         '<p class="chat-err small" hidden></p><button class="btn btn-small">Отправить</button></form>';
       var nf = body.querySelector('form');
       nf.onsubmit = function (e) {

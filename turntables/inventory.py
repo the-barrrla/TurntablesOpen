@@ -218,7 +218,7 @@ def spell_text(d):
 def clean_item(form, existing=None):
     """Данные предмета из формы. Возвращает (name, kind, qty, weight, data)."""
     data = dict(existing or {})
-    name = " ".join((form.get("name") or "").split())[:80]
+    name = " ".join((form.get("name") or "").split())[:100]
     kind = form.get("kind") if form.get("kind") in KIND_NAMES else "other"
     qty = _int(form.get("qty"), 1, 0, 9999)
     weight = _float(form.get("weight"))
@@ -235,13 +235,13 @@ def clean_item(form, existing=None):
         "stealth_dis": bool(form.get("stealth_dis")),
         "magic": bool(form.get("magic")), "magic_bonus": _int(form.get("magic_bonus"), 0, 0, 5),
         "attack_bonus": _int(form.get("attack_bonus"), 0, -10, 20), "damage_bonus": _int(form.get("damage_bonus"), 0, -10, 50),
-        "extra_damage": txt("extra_damage", 40), "ac_bonus": _int(form.get("ac_bonus"), 0, 0, 10),
+        "extra_damage": txt("extra_damage", 50), "ac_bonus": _int(form.get("ac_bonus"), 0, 0, 10),
         "save_bonus": _int(form.get("save_bonus"), 0, 0, 5),
         "ac_infusion": form.get("ac_infusion") if form.get("ac_infusion") in ("enhanced_defense", "repulsion_shield") else "",
         "ac_condition": form.get("ac_condition") if form.get("ac_condition") in ("always", "unarmored", "unarmored-no-shield", "armor") else data.get("ac_condition", "always"),
-        "attunement": bool(form.get("attunement")), "effect": txt("effect", 120),
+        "attunement": bool(form.get("attunement")), "effect": txt("effect", 150),
         "action": form.get("use_action") if form.get("use_action") in ACTION_NAMES else data.get("action", "action"),
-        "notes": (form.get("notes") or "")[:1000],
+        "notes": (form.get("notes") or "")[:1200],
     })
     data.setdefault("equipped", False)
     data.setdefault("attuned", False)

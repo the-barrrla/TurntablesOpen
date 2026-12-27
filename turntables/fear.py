@@ -76,7 +76,7 @@ def install(a):
         raw = (f.get("dc") or "").strip()
         if not chosen or not raw.isdigit() or not 1 <= int(raw) <= 40:
             return {"ok": False, "error": "Отметьте, кому страшно, и поставьте сложность."}, 400
-        note = " ".join((f.get("note") or "").split())[:200]
+        note = " ".join((f.get("note") or "").split())[:240]
         _, go, skip = ask(cid, a.roll_label("save", "wis"), chosen, int(raw), note, {"fear": 1, "what": note, "fail": "later" if f.get("fail") == "later" else "auto"})
         a.log_event(cid, f"🎲 Страх, спасбросок Мудрости Сл {raw}: " + (", ".join(ch["name"] for ch in go) or "никому")
                     + "".join(f"; {n} — страх не действует ({why})" for n, why in skip), kind="scene", gm_only=True)

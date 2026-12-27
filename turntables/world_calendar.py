@@ -70,13 +70,13 @@ def _int(v, lo, hi, default):
 
 def normalize(cfg):
     """Приводит календарь к полному виду: сезоны, эпохи и подписи есть всегда (старые записи — без них)."""
-    cfg["name"] = str(cfg.get("name") or "Календарь мира")[:40]
+    cfg["name"] = str(cfg.get("name") or "Календарь мира")[:50]
     cfg["week"] = _int(cfg.get("week"), 1, LIMITS["week"], 7)
     cfg["weekdays"] = [str(w or "")[:20] for w in (cfg.get("weekdays") or [])][:cfg["week"]]
     seasons = cfg.get("seasons")
     if not isinstance(seasons, list):          # календарь до своих сезонов — четыре обычных
         seasons = _copy(DEFAULT_SEASONS)
-    cfg["seasons"] = [{"key": str(s.get("key")), "name": str(s.get("name") or "")[:24],
+    cfg["seasons"] = [{"key": str(s.get("key")), "name": str(s.get("name") or "")[:30],
                        "color": s.get("color") if s.get("color") in PALETTE else "ash"}
                       for s in seasons if isinstance(s, dict) and _KEY.match(str(s.get("key") or ""))][:LIMITS["seasons"]]
     keys = {s["key"] for s in cfg["seasons"]}
@@ -84,17 +84,17 @@ def normalize(cfg):
     for m in cfg.get("months") or []:
         if not isinstance(m, dict):
             continue
-        mm = {"name": str(m.get("name") or "")[:30], "days": _int(m.get("days"), 1, LIMITS["days"], 30),
+        mm = {"name": str(m.get("name") or "")[:36], "days": _int(m.get("days"), 1, LIMITS["days"], 30),
               "season": m.get("season") if m.get("season") in keys else ""}
         if m.get("gen"):
-            mm["gen"] = str(m["gen"])[:30]
+            mm["gen"] = str(m["gen"])[:36]
         months.append(mm)
     cfg["months"] = months[:LIMITS["months"]] or _copy(DEFAULT["months"])
     eras = cfg.get("eras")
     if not isinstance(eras, list) or not eras:    # до эпох была одна подпись «era»
         era = str(cfg.get("era") or "").strip()
         eras = [{"name": era, "short": era, "years": 0}]
-    cfg["eras"] = [{"name": str(e.get("name") or "")[:40], "short": str(e.get("short") or "")[:12],
+    cfg["eras"] = [{"name": str(e.get("name") or "")[:50], "short": str(e.get("short") or "")[:12],
                     "years": _int(e.get("years"), 1, LIMITS["years"], 1)} for e in eras if isinstance(e, dict)][:LIMITS["eras"]] \
         or [{"name": "", "short": "", "years": 0}]
     cfg["eras"][-1]["years"] = 0                  # последняя эпоха идёт до сих пор
@@ -325,7 +325,7 @@ def parse_months(text):
         if not 1 <= days <= 100:
             return None
         season = SEASON_BY_NAME.get(parts[2].lower(), "") if len(parts) > 2 else ""
-        months.append({"name": parts[0][:30], "days": days, "season": season})
+        months.append({"name": parts[0][:36], "days": days, "season": season})
     return months if 1 <= len(months) <= 24 else None
 
 
@@ -340,7 +340,7 @@ def from_form(f):
         if not _KEY.match(key) or key in keys:
             continue
         keys.add(key)
-        name = " ".join(str(name or "").split())[:24]
+        name = " ".join(str(name or "").split())[:30]
         if not name:
             errors.append(f"Сезон {len(seasons) + 1}: впишите название.")
         seasons.append({"key": key, "name": name, "color": color if color in PALETTE else "ash"})
@@ -348,7 +348,7 @@ def from_form(f):
         errors.append(f"Сезонов — не больше {LIMITS['seasons']}.")
     months = []
     for i, (name, days, season, gen_) in enumerate(zip(gl("month_name"), gl("month_days"), gl("month_season"), gl("month_gen")), 1):
-        name = " ".join(str(name or "").split())[:30]
+        name = " ".join(str(name or "").split())[:36]
         try:
             d = int(days)
         except (TypeError, ValueError):
@@ -358,7 +358,7 @@ def from_form(f):
         if not 1 <= d <= LIMITS["days"]:
             errors.append(f"Месяц {i}{' «' + name + '»' if name else ''}: от 1 до {LIMITS['days']} дней.")
         m = {"name": name, "days": max(1, min(LIMITS["days"], d or 1)), "season": season if season in keys else ""}
-        gen_ = " ".join(str(gen_ or "").split())[:30]
+        gen_ = " ".join(str(gen_ or "").split())[:36]
         if gen_ and name and gen_ != gen(name):
             m["gen"] = gen_
         months.append(m)
@@ -374,7 +374,7 @@ def from_form(f):
     eras = []
     names, shorts, years = gl("era_name"), gl("era_short"), gl("era_years")
     for i, (name, short) in enumerate(zip(names, shorts)):
-        name = " ".join(str(name or "").split())[:40]
+        name = " ".join(str(name or "").split())[:50]
         short = " ".join(str(short or "").split())[:12]
         last = i == len(names) - 1
         try:
@@ -390,7 +390,7 @@ def from_form(f):
         errors.append("Нужна хотя бы одна эпоха.")
     if len(eras) > LIMITS["eras"]:
         errors.append(f"Эпох — не больше {LIMITS['eras']}.")
-    name = " ".join(str(f.get("name") or "").split())[:40]
+    name = " ".join(str(f.get("name") or "").split())[:50]
     if not name:
         errors.append("Впишите название календаря.")
     cfg = {"name": name, "week": max(1, min(LIMITS["week"], len(weekdays) or 1)),

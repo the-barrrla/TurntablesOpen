@@ -102,8 +102,8 @@ def clean_phase(p, db, n):
         return None, f"{who}: впишите раунд." if when == "round" else f"{who}: впишите порог."
     hp = p.get("hp") if p.get("hp") in dict(HP) else "keep"
     out = {"id": re.sub(r"[^0-9a-f]", "", str(p.get("id") or ""))[:8] or secrets.token_hex(4), "when": when, "at": at, "hp": hp,
-           "hpn": number(p.get("hpn"), 1, 9999) or 0, "name": one_line(p.get("name"), 60), "say": one_line(p.get("say"), 200),
-           "ac": signed(p.get("ac"), 2), "speed": one_line(p.get("speed"), 120)}
+           "hpn": number(p.get("hpn"), 1, 9999) or 0, "name": one_line(p.get("name"), 75), "say": one_line(p.get("say"), 240),
+           "ac": signed(p.get("ac"), 2), "speed": one_line(p.get("speed"), 150)}
     if p.get("ac") and not out["ac"]:
         return None, f"{who}: КД — число или прибавка, например 18 или +2."
     form = str(p.get("form") or "")
@@ -116,11 +116,11 @@ def clean_phase(p, db, n):
     if when == "zero" and hp == "keep":
         return None, f"{who}: враг встаёт с нуля, поэтому выберите, с какими хитами."
     for k in DEFENSES:
-        out[k] = one_line(p.get(k), 200).strip(" ,;")
+        out[k] = one_line(p.get(k), 240).strip(" ,;")
     for k in LISTS:
-        out[k] = str(p.get(k) or "").replace("\r\n", "\n").strip()[:6000]
+        out[k] = str(p.get(k) or "").replace("\r\n", "\n").strip()[:7500]
     out.update(clean_look(p))
-    out["who"] = one_line(p.get("who"), 60) if when == "fall" else ""
+    out["who"] = one_line(p.get("who"), 75) if when == "fall" else ""
     out["adds"], error = clean_adds(p.get("adds"), db, who)
     if error:
         return None, error
@@ -134,7 +134,7 @@ def clean_adds(rows, db, who):
     """Подмога фазы: [{ref, name, n}] → (то же с проверенными существами, ошибка)."""
     out = []
     for x in rows if isinstance(rows, list) else []:
-        ref, name = (str(x.get("ref") or ""), one_line(str(x.get("name") or "").replace("★", ""), 60)) if isinstance(x, dict) else ("", "")
+        ref, name = (str(x.get("ref") or ""), one_line(str(x.get("name") or "").replace("★", ""), 75)) if isinstance(x, dict) else ("", "")
         if not ref and not name:
             continue
         m = bestiary.get(ref, db) if ref.startswith(("srd:", "my:")) else next((bestiary.get(p["ref"], db) for p in bestiary.picker(db) if bestiary.fold(p["name"].replace("★", "").strip()) == bestiary.fold(name)), None)
@@ -800,7 +800,7 @@ def install(a):
             boss, error = clean(raw, db)
             ref = str(raw.get("monster") or "")
             m = bestiary.get(ref, db) if ref.startswith(("srd:", "my:")) else None
-            name = one_line(raw.get("title"), 60) or (m["name"] if m else "")
+            name = one_line(raw.get("title"), 75) or (m["name"] if m else "")
             if not error and not name:
                 error = "Назовите заготовку или выберите существо."
             if error:
@@ -868,18 +868,18 @@ def install(a):
         """Сцена для окошка в форме: из полей, ничего не запоминает. n — номер смены в форме."""
         a.get_campaign(cid)
         raw, db = posted(), get_db()
-        n, look, name = request.form.get("n", 0, type=int), None, one_line(raw.get("who"), 60) or "Враг"
+        n, look, name = request.form.get("n", 0, type=int), None, one_line(raw.get("who"), 75) or "Враг"
         ps = [dict(p, id=str(i), form=str(p.get("form") or "") if str(p.get("form") or "").startswith(("srd:", "my:")) else "", **clean_look(p)) for i, p in enumerate(raw.get("phases") or []) if isinstance(p, dict)]
         if not 0 <= n < len(ps):
             return {"ok": False, "error": "Такой смены нет."}, 400
         ref = str(raw.get("monster") or "")
         row = {"monster": ref if ref.startswith(("srd:", "my:")) else "", "name": name}
-        names = [name] + [one_line(p.get("name"), 60) for p in ps]
+        names = [name] + [one_line(p.get("name"), 75) for p in ps]
         b = {"phases": ps, "first": clean_look(raw.get("first") or {}), "pics": 1 if raw.get("pics", 1) else 0}
         was = look_now(dict(b, done=[str(i) for i in range(n)]), row, db)
         look = look_now(dict(b, done=[str(i) for i in range(n + 1)]), row, db)
         before = next((x for x in reversed(names[:n + 1]) if x), name)
-        return {"ok": True, "data": scene_data({"look": was, "name": before}, look, names[n + 1] or before, one_line(ps[n].get("say"), 200))}
+        return {"ok": True, "data": scene_data({"look": was, "name": before}, look, names[n + 1] or before, one_line(ps[n].get("say"), 240))}
 
     def boss_link(cid, ref):
         """Со страницы существа: его заготовка или новая."""

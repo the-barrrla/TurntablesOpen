@@ -13,7 +13,7 @@
     {% if not foe %}
     <div class="sgm-2">
       <div class="sgm-f"><label for="bph-mon">Существо</label><input id="bph-mon" value="{{ mon.name if mon }}" data-suggest-src="{{ url_for('bestiary_picker') }}" data-pick="{{ url_for('boss_plan', cid=c.id) }}" placeholder="Для любого врага"></div>
-      <div class="sgm-f"><label for="bph-title">Название заготовки</label><input id="bph-title" data-top="title" maxlength="60" value="{{ plan.name if plan }}" placeholder="{{ mon.name if mon else 'Барон-оборотень' }}"></div>
+      <div class="sgm-f"><label for="bph-title">Название заготовки</label><input id="bph-title" data-top="title" maxlength="75" value="{{ plan.name if plan }}" placeholder="{{ mon.name if mon else 'Барон-оборотень' }}"></div>
     </div>
     {% elif saved %}
     <div class="sgm-f"><label for="bph-from">Взять заготовку</label><select id="bph-from"><option value="">Без заготовки</option>{% for i, n in saved %}<option value="{{ url_for('boss_foe', cid=c.id, cbid=foe.id, plan=i) }}"{{ ' selected' if request.args.get('plan') == i|string }}>{{ n }}</option>{% endfor %}</select></div>

@@ -21,7 +21,7 @@
     {%- if m.admin and ((not it.visible and not m.creature) or it.on_field) %}<span class="md-flags">{% if it.on_field %}<i class="md-flag md-flag-field" title="Фишка на поле">{{ icon('u-map') }}</i>{% else %}<i class="md-flag" title="Скрыто от игроков">{{ icon('u-eye-off') }}</i>{% endif %}</span>{% endif %}
   </button>
   {% endfor %}
-  {% if m.admin %}<button type="button" class="md-edit" data-md-open="{{ m.target }}" aria-label="Править фото" data-tip="Фото|{{ 'добавить, подписать, сделать фишкой на поле' if m.creature else 'добавить, подписать, скрыть от игроков' }}">{{ icon('u-edit') }}</button>{% endif %}
+  {% if m.admin %}<button type="button" class="md-edit" data-md-open="{{ m.target }}" aria-label="Изменить фото" data-tip="Фото|{{ 'добавить, подписать, сделать фишкой на поле' if m.creature else 'добавить, подписать, скрыть от игроков' }}">{{ icon('u-edit') }}</button>{% endif %}
 </div>
 <p class="md-cap" data-md-capline{{ ' hidden' if not items[0].caption }}>{{ items[0].caption }}</p>
 {% if n > 1 %}
@@ -44,7 +44,7 @@
   <div class="md-row-body">
     <div class="md-row-top">
       {% if loop.first %}<span class="md-badge">Главное</span>{% else %}<span class="md-num">{{ loop.index }}</span>{% endif %}
-      <input type="text" class="md-cap-in" data-md-caption value="{{ it.caption }}" maxlength="120" placeholder="Подпись, если нужна" aria-label="Подпись к фото {{ loop.index }}">
+      <input type="text" class="md-cap-in" data-md-caption value="{{ it.caption }}" maxlength="150" placeholder="Подпись, если нужна" aria-label="Подпись к фото {{ loop.index }}">
     </div>
     <div class="md-row-flags">{# существо: бестиарий игроки не видят — им достаётся только фишка на поле #}
       {% if m.creature %}<button type="button" class="md-tog{{ ' on' if it.on_field }}" data-md-act="field" aria-pressed="{{ 'true' if it.on_field else 'false' }}">{{ icon('u-map') }} {{ 'Фишка на поле' if it.on_field else 'Не на поле' }}</button>

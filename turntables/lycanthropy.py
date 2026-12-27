@@ -478,7 +478,7 @@ def install(a):
     def lyc_curse(cid):
         a.get_campaign(cid)
         f = request.form
-        p, src, how, dc = kind_of(cid, f.get("lyc")), words(f.get("src"), 120), f.get("how"), to_int(f.get("dc"))
+        p, src, how, dc = kind_of(cid, f.get("lyc")), words(f.get("src"), 150), f.get("how"), to_int(f.get("dc"))
         if p is None:
             return fail("Выберите, чьё это проклятие.")
         chosen = [ch for ch in a.aff_heroes(cid) if str(ch["id"]) in f.getlist("hero") and not cursed(cid, ch["id"])]
@@ -576,7 +576,7 @@ def install(a):
         ch, f = a.aff_hero(x["cid"], x["chid"]), request.form
         if x["kind"] != "lyc" or x["stage"] not in ("hidden", "shown") or ch is None:
             return done(x["cid"])
-        picked, say, back = [k for k in D.SIGN if k in f.getlist("sign")], words(f.get("words"), 400), to_int(f.get("back")) or 0
+        picked, say, back = [k for k in D.SIGN if k in f.getlist("sign")], words(f.get("words"), 500), to_int(f.get("back")) or 0
         if not picked and not say:
             return fail("Отметьте знак или напишите, что герой чувствует.")
         snap = a.Snapshot()
@@ -660,7 +660,7 @@ def install(a):
             a.aff_log(cid, [], [f"🌕 {ch['name']}: " + ("полнолуние прошло без превращения" if do == "hold" else "ночь осталась тайной")], snap)
             return done(cid)
         form = f.get("form") if f.get("form") in ("hybrid", "beast") else "beast"
-        lead, goal, by_moon = f.get("lead") if f.get("lead") in LEADS else "gm", words(f.get("goal"), 200), f.get("by") == "moon"
+        lead, goal, by_moon = f.get("lead") if f.get("lead") in LEADS else "gm", words(f.get("goal"), 240), f.get("by") == "moon"
         if do == "turn" and f.get("see") == "night":
             snap.row("afflictions", aid)
             d.update(night=form, **({"moon_done": night_of(x)} if by_moon else {}))
@@ -670,7 +670,7 @@ def install(a):
         if do == "turn" and lead == "goal" and not goal:
             return fail("Впишите тайную цель: её увидит только игрок.")
         st, ctx, save, _, name, _ = a.subject_by_key(f"pc:{ch['id']}", cid, snap)
-        say = words(f.get("words"), 300)
+        say = words(f.get("words"), 360)
         if do == "man":
             if shape(x) == "man":
                 return done(cid)
@@ -781,7 +781,7 @@ def install(a):
             if not ch["owner_id"]:
                 return fail("У героя нет игрока: решите сами.")
             close("lycask", "lyc-said")
-            a.gm_hint(cid, "lycask", {"ch": ch["id"], "aff": aid, "text": words(f.get("words"), 300)}, snap)
+            a.gm_hint(cid, "lycask", {"ch": ch["id"], "aff": aid, "text": words(f.get("words"), 360)}, snap)
             a.aff_log(cid, [], [f"🌕 {ch['name']}: игрок выбирает, принять ли проклятие"], snap)
             return done(cid, "now", "Вопрос у игрока")
         st, ctx, save, _, name, _ = a.subject_by_key(f"pc:{ch['id']}", cid, snap)
@@ -797,7 +797,7 @@ def install(a):
         save()
         lines = [("Облик", "меняете сами, в бою это действие")] if d["will"] else []
         lines += [("Героя ведёт Мастер", "пока проклятие не снято")] if kept else []
-        a.hero_notice(cid, ch, "Проклятие принято" if stance == "accept" else "Вы сопротивляетесь", words(f.get("words"), 300) or ("Зверь и вы — одно." if stance == "accept" else "Вы остаётесь собой. До следующей полной луны."),
+        a.hero_notice(cid, ch, "Проклятие принято" if stance == "accept" else "Вы сопротивляетесь", words(f.get("words"), 360) or ("Зверь и вы — одно." if stance == "accept" else "Вы остаётесь собой. До следующей полной луны."),
                       lines, icon="lyc", tone="" if stance == "accept" else "good", snap=snap, more={"aff": aid, "btn": "Понятно"})
         a.aff_log(cid, [], [f"🌕 {name}: проклятие {STANCE[stance]}"], snap)
         return done(cid, "now", "Решено")
@@ -877,7 +877,7 @@ def install(a):
         if not p["name"]:
             return fail("Назовите вид.")
         for i in ("1", "2"):
-            if words(f.get("atk" + i), 40) and (f.get("dice" + i) or "").strip() and len([q for q in p["atk"] if q[0] == words(f.get("atk" + i), 40)]) == 0:
+            if words(f.get("atk" + i), 50) and (f.get("dice" + i) or "").strip() and len([q for q in p["atk"] if q[0] == words(f.get("atk" + i), 50)]) == 0:
                 return fail("Урон атаки — кости: 1к8, 2к6+1.")
         data = json.dumps(p, ensure_ascii=False)
         if not oid or not db.execute("UPDATE affliction_own SET name = ?, data = ? WHERE id = ? AND campaign_id = ? AND kind = 'lyc'", (p["name"], data, oid, cid)).rowcount:

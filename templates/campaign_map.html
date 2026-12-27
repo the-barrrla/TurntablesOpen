@@ -6,7 +6,7 @@
 {% macro upload_form() %}
 <form method="post" action="{{ url_for('map_upload', cid=c.id) }}" enctype="multipart/form-data" class="cm-upload">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label>Название <input name="title" maxlength="80" placeholder="Побережье, Ривервью, катакомбы…"></label>
+  <label>Название <input name="title" maxlength="100" placeholder="Побережье, Ривервью, катакомбы…"></label>
   <input type="file" name="file" accept="{{ PICTURE_ACCEPT }}" data-hint="PNG, JPG, SVG, PSD, TIFF" data-svg="labels" required data-drop-target="Карта кампании|места, путь отряда, показ на ТВ|u-map">
   {{ sfile_pick(c.id, 'image') }}
   <button class="btn">Загрузить</button>
@@ -142,10 +142,10 @@
         <div class="dropdown">
           <form method="post" action="{{ url_for('map_edit', mid=m.id) }}" class="cm-rename">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="rename">
-            <label>Название <input name="title" value="{{ m.title }}" maxlength="80"></label>
+            <label>Название <input name="title" value="{{ m.title }}" maxlength="100"></label>
             <input type="hidden" name="veil" value="1">
             <label class="check"><input type="checkbox" name="hide" value="1" data-cm-hide{{ ' checked' if veil is defined and veil is not none }}> <span>Скрыть название от игроков</span></label>
-            <label data-cm-alias{{ ' hidden' if veil is not defined or veil is none }}>Что они видят вместо него <input name="alias" value="{{ veil or '' }}" maxlength="80" placeholder="Неизвестная карта"></label>
+            <label data-cm-alias{{ ' hidden' if veil is not defined or veil is none }}>Что они видят вместо него <input name="alias" value="{{ veil or '' }}" maxlength="100" placeholder="Неизвестная карта"></label>
             <button class="btn btn-small">Сохранить</button>
           </form>
           <button type="button" class="linkbtn" data-ms-start>{{ icon('u-scroll') }} Обрывок карты игрокам</button>
@@ -227,13 +227,13 @@
 <dialog class="modal cm-dlg" id="cm-place" aria-labelledby="cm-place-t">
   <form data-cm-place-form>
     <h2 id="cm-place-t" data-cm-place-h>Новое место</h2>
-    <label>Название <input name="title" maxlength="80" required placeholder="Ривервью, Пьяный якорь, Старая шахта…"></label>
+    <label>Название <input name="title" maxlength="100" required placeholder="Ривервью, Пьяный якорь, Старая шахта…"></label>
     <div class="cm-kinds" role="radiogroup" aria-label="Что это">
       {% for k, v in MAP_KINDS.items() %}<label class="cm-kind"><input type="radio" name="kind" value="{{ k }}" {{ 'checked' if k == 'poi' }}><span>{{ icon(v[1]) }} {{ v[0] }}</span></label>{% endfor %}
     </div>
-    <label>Статья вики <span class="muted small">необязательно; у места появится «Открыть статью»</span><input name="article" list="cm-articles" maxlength="200" placeholder="Начните вводить название статьи"></label>
-    <label>Заметка <textarea name="note" rows="2" maxlength="500" placeholder="Что здесь было, кто здесь живёт…"></textarea></label>
-    <label>Тайна <span class="muted small">(видите только вы)</span><textarea name="secret" rows="2" maxlength="1000"></textarea></label>
+    <label>Статья вики <span class="muted small">необязательно; у места появится «Открыть статью»</span><input name="article" list="cm-articles" maxlength="240" placeholder="Начните вводить название статьи"></label>
+    <label>Заметка <textarea name="note" rows="2" maxlength="600" placeholder="Что здесь было, кто здесь живёт…"></textarea></label>
+    <label>Тайна <span class="muted small">(видите только вы)</span><textarea name="secret" rows="2" maxlength="1200"></textarea></label>
     {% set owners = faction_owners(c.id) %}{% if owners %}<label>Чьё место <select name="owner"><option value="">Ничьё</option>{% for k, n in owners %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>{% endif %}
     <label class="switch sw-line"><input type="checkbox" name="hidden" value="1"><span class="slider"></span> Скрыто от игроков (пока не нашли)</label>
     {% if owners %}<label class="switch sw-line"><input type="checkbox" name="tell" value="1"><span class="slider"></span> Сообщить отряду о новом хозяине</label>{% endif %}
@@ -244,7 +244,7 @@
 <dialog class="modal cm-dlg" id="cm-step" aria-labelledby="cm-step-t">
   <form data-cm-step-form>
     <h2 id="cm-step-t">{{ icon('u-shield') }} Отряд сюда</h2>
-    <label>Куда пришёл отряд <span class="muted small">необязательно; попадёт в лог</span><input name="label" maxlength="80" placeholder="Привал у реки, ворота Ривервью…"></label>
+    <label>Куда пришёл отряд <span class="muted small">необязательно; попадёт в лог</span><input name="label" maxlength="100" placeholder="Привал у реки, ворота Ривервью…"></label>
     <p class="muted small">{% if clock %}Сейчас в мире <b>{{ clock.date_short }}, {{ clock.time }}</b>. Если у карты задан масштаб, ниже появится расчёт перехода: шаг отметится временем прибытия, и часы мира дойдут до него. Без масштаба шаг отметится текущим временем (его можно сдвинуть в <a href="{{ clock.url }}">календаре</a>).{% else %}Время мира не задано, поэтому шаг будет без даты. <a href="{{ url_for('calendar_page', cid=c.id) }}">Задать дату</a>.{% endif %}</p>
     <fieldset class="cm-travel" data-cm-travel hidden>
       <legend>{{ icon('u-compass') }} Переход</legend>
@@ -290,7 +290,7 @@
 <dialog class="modal cm-dlg tk-dlg" data-tk-rumor aria-labelledby="tk-r-t">
   <form>
     <h2 id="tk-r-t">Слух</h2>
-    <label>О чём говорит <textarea rows="3" maxlength="300" required></textarea></label>
+    <label>О чём говорит <textarea rows="3" maxlength="360" required></textarea></label>
     <div class="tk-two"><div class="seg" role="group" aria-label="Правда ли это" data-tk-true><button type="button" data-v="1">Правда</button><button type="button" data-v="0">Ложь</button></div><button type="button" class="btn btn-ghost" data-tk-roll>{{ icon('u-dice') }} Другой слух</button></div>
     <div class="row cm-dlg-foot"><button type="button" class="linkbtn cm-again" data-tk-drop hidden>{{ icon('u-trash') }} Убрать слух</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Сохранить</button></div>
   </form>
@@ -300,7 +300,7 @@
     <h2 id="tk-b-t">Связь</h2>
     <div class="seg tk-k" role="group" aria-label="Что их связывает" data-tk-k><button type="button" data-v="kin">{{ icon('u-users') }} Родня</button><button type="button" data-v="debt">{{ icon('u-coins') }} Долг</button><button type="button" data-v="feud">{{ icon('u-combat') }} Вражда</button><button type="button" data-v="love">{{ icon('u-heart') }} Любовь</button></div>
     <div class="tk-ends"><label><span data-tk-la>Кто</span><select data-ps-fluid data-tk-a></select></label><button type="button" class="icon-btn" data-tk-swap aria-label="Поменять местами" data-tip="Поменять местами">⇄</button><label><span data-tk-lb>С кем</span><select data-ps-fluid data-tk-b></select></label></div>
-    <label>Подробности <input data-tk-note maxlength="120" autocomplete="off"></label>
+    <label>Подробности <input data-tk-note maxlength="150" autocomplete="off"></label>
     <div class="row cm-dlg-foot"><button type="button" class="linkbtn cm-again" data-tk-cut hidden>{{ icon('u-trash') }} Убрать связь</button><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Сохранить</button></div>
   </form>
 </dialog>{% endif %}

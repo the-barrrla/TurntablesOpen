@@ -267,7 +267,7 @@ def install(a):
         due, err = when_due(cid, at, to_int(f.get("n")), to_int(f.get("unit")))
         if err:
             return fail(err)
-        src = words(f.get("src"), 120)
+        src = words(f.get("src"), 150)
         spend_dose(cid, to_int(f.get("item")), snap)
         if at == "now" and how == "open":
             if p.get("days") or p.get("roll_mins") or p.get("at"):
@@ -370,7 +370,7 @@ def install(a):
         pub, gm = [], []
         for q, x, p, dice, again in todo:
             amount, conds = got[x["id"]]
-            land(x, p, q, amount, conds, hours, words(f.get("feel"), 400), snap, pub, gm, again)
+            land(x, p, q, amount, conds, hours, words(f.get("feel"), 500), snap, pub, gm, again)
         a.aff_log(cid, pub, gm, snap)
         return "now", ""
 
@@ -576,7 +576,7 @@ def install(a):
         if f.get("do") == "drop":
             db.execute("DELETE FROM affliction_own WHERE id = ? AND campaign_id = ? AND kind = 'psn'", (oid, cid))
             return done(cid, "list:psn", "Яд удалён")
-        name, dice = words(f.get("name"), 60), (f.get("dice") or "").replace(" ", "").replace("d", "к").replace("д", "к")
+        name, dice = words(f.get("name"), 75), (f.get("dice") or "").replace(" ", "").replace("d", "к").replace("д", "к")
         if not name:
             return fail("Назовите яд.")
         if dice and not P.DICE_RX.fullmatch(dice):
@@ -587,7 +587,7 @@ def install(a):
         p = P.clean({"name": name, "kind": f.get("kind") if f.get("kind") in P.KIND_NAMES else "ingested", "ab": f.get("ab"), "dc": f.get("dc"), "dice": dice, "half": f.get("half") == "1", "conds": conds,
                      "mins": n * UNITS[unit][1] if n and 0 < n <= 999 and unit in (0, 1, 2) and rep != "day" else 1 if rep in ("start", "end") and conds else None,
                      "low": f.get("low"), "wake": f.get("wake") == "1", "rep": rep if rep in ("start", "end") and conds else "", "days": rep == "day", "need": 3 if rep == "day" else None,
-                     "at": "midnight" if f.get("at") == "midnight" else "", "price": to_int(f.get("price")), "feel": words(f.get("feel"), 400)})
+                     "at": "midnight" if f.get("at") == "midnight" else "", "price": to_int(f.get("price")), "feel": words(f.get("feel"), 500)})
         p.pop("id", None)
         p["text"] = upper(P.brief(p)) + "." + (" Каждые сутки спасбросок, три успеха: прошло." if p.get("days") else "")
         data = json.dumps(p, ensure_ascii=False)
@@ -609,7 +609,7 @@ def install(a):
         if p is None or not 1 <= qty <= 99:
             return fail("Впишите, сколько доз.")
         p = {k: v for k, v in p.items() if k != "own"}
-        shut = words(f.get("shown"), 80) or "Мутный флакон" if f.get("shut") == "1" else ""
+        shut = words(f.get("shown"), 100) or "Мутный флакон" if f.get("shut") == "1" else ""
         data = a.poison_flask_data(p)
         if shut:
             data.update(unid=True, true_name=p["name"], true_notes=data["notes"], true_srd="", true_effect=data["effect"], true_psn=data.pop("psn"), notes="", effect="")

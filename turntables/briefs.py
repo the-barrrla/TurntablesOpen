@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS brief_edits (          -- пересказы умен
     updated_at TEXT NOT NULL DEFAULT ''
 );
 """
-LIMIT = 600             # знаков в пересказе
+LIMIT = 750             # знаков в пересказе
 SHORT = 150             # особенность не длиннее — сама себе пересказ
 ABIL = {"СИЛ": "str", "ЛОВ": "dex", "ТЕЛ": "con", "ИНТ": "int", "МДР": "wis", "ХАР": "cha"}
 SHORT_OF = {v: k for k, v in ABIL.items()}

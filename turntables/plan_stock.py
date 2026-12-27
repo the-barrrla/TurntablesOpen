@@ -159,7 +159,7 @@ def cache(v, levels, classes=(), seed=0):
             name = f"Свиток заклинания «{R.choice(names)}»" if names else name
         elif r.get("pick"):
             name = R.choice(r["pick"])["v"]
-        items.append([name[:80], max(1, int(r["qty"]))])
+        items.append([name[:100], max(1, int(r["qty"]))])
     if v < 3 and not items:
         items = [[n, R.randint(1, top)] for n, top in R.sample(SMALL, 2)]
     return coins, items

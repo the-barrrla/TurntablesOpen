@@ -217,7 +217,7 @@ def install(a):
                 flash("Укажите Сл обнаружения.", "error")
                 return back
             d = {"kind": f.get("kind") if f.get("kind") in SECRET_KINDS else "other", "dc": dc, "fast": bool(f.get("fast")),
-                 "title": " ".join((f.get("title") or "").split())[:80], "text": (f.get("text") or "").strip()[:600]}
+                 "title": " ".join((f.get("title") or "").split())[:100], "text": (f.get("text") or "").strip()[:750]}
             if f.get("find") == "inv":
                 d["find"] = "inv"
             if d["kind"] in TRAPS:
@@ -227,7 +227,7 @@ def install(a):
                 d.update(disarm=num("disarm", 40) or None, how="magic" if f.get("how") == "magic" else "mech", ab=ab, save_dc=num("save_dc", 40) or dc,
                          ok=f.get("ok") if f.get("ok") in TR.ON_OK else "half" if f.get("half") else "none", dmg=word("dmg"), dt=word("dt"),
                          dmg2=word("dmg2"), dt2=word("dt2"), depth=num("depth", 5000), cond=f.get("cond") if f.get("cond") in a.dnd_data.CONDITIONS_BY_ID else "",
-                         note=(f.get("note") or "").strip()[:1200])
+                         note=(f.get("note") or "").strip()[:1450])
                 if ab != "none" and not d["save_dc"]:
                     flash("Укажите Сл спасброска или выберите «без спасброска».", "error")
                     return back
@@ -300,7 +300,7 @@ def install(a):
         att[who] = to
         ses = a.running_session(row["campaign_id"]) or a.last_session(row["campaign_id"])
         name = "отряду" if who == "all" else next((ch["name"] for ch in a.load_characters("c.id = ?", (int(who),))), "?") if who.isdigit() else "?"
-        why = " ".join((request.form.get("why") or "").split())[:160]
+        why = " ".join((request.form.get("why") or "").split())[:200]
         data.setdefault("attitude_log", []).append({"who": who, "name": name, "from": before, "to": to, "why": why,
                                                     "session": ses["number"] if ses else None, "at": a.now()})
         data["attitude_log"] = data["attitude_log"][-60:]

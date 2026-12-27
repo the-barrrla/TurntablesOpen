@@ -8,7 +8,7 @@
   {% if more %}<form method="post" action="{{ url_for('faction_edit', fid=more[0].id) }}" class="row ctl-row has-lab" onsubmit="this.action=this.elements.fac.value">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="member"><input type="hidden" name="who" value="npc:{{ npc.id }}"><input type="hidden" name="shown" value="{{ 1 if npc.listed }}"><input type="hidden" name="next" value="{{ url_for('npc_view', nid=npc.id) }}">
     <label class="fcn-f">Фракция<select name="fac">{% for f in more %}<option value="{{ url_for('faction_edit', fid=f.id) }}">{{ f.name }}</option>{% endfor %}</select></label>
-    <label class="fcn-f">Звание<input name="rank" maxlength="60"></label><button class="btn btn-ghost">Добавить</button></form>
+    <label class="fcn-f">Звание<input name="rank" maxlength="75"></label><button class="btn btn-ghost">Добавить</button></form>
   {% elif not fcs %}<p class="muted">В кампании нет фракций. <a href="{{ url_for('factions', cid=c.id) }}">Завести</a></p>{% endif %}{% endif %}
 </div>
 {% endif %}

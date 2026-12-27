@@ -2,7 +2,7 @@
 {% macro line(k, x) %}
 <li class="fdt-row" data-fdt-row>
   <input type="hidden" name="row" value="{{ k }}"><input type="hidden" name="i{{ k }}" value="{{ x.i or '' }}"><input type="hidden" name="t{{ k }}" value="{{ x.tag or '' }}">
-  <label class="fdt-n"><span>Блюдо</span>{% if x.tag %} <small>{{ x.tag|lower }}</small>{% endif %} <input name="n{{ k }}" value="{{ x.n or '' }}" maxlength="120" autocomplete="off"></label>
+  <label class="fdt-n"><span>Блюдо</span>{% if x.tag %} <small>{{ x.tag|lower }}</small>{% endif %} <input name="n{{ k }}" value="{{ x.n or '' }}" maxlength="150" autocomplete="off"></label>
   <label><span>Качество</span> <select name="q{{ k }}">{% for v, n in tavern_quality %}<option value="{{ v }}"{{ ' selected' if v == (x.q or 2) }}>{{ n }}</option>{% endfor %}</select></label>
   <label><span>Цена</span> <input name="cp{{ k }}" value="{{ x.price or '' }}" maxlength="40" placeholder="3 см" autocomplete="off"></label>
   <label><span>Сытость</span> <input name="p{{ k }}" type="number" min="0" max="99" inputmode="numeric" value="{{ x.pts if x.pts is defined else 5 }}"></label>

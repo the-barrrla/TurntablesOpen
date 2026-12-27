@@ -215,12 +215,13 @@ def install(a):
 
     def foe_face(foe):
         """Соперник глазами игроков: портрет НПС — только если Мастер его уже открыл."""
-        src = ""
+        src, mask = "", foe["id"] % 40
         if foe["npc_id"]:
-            r = get_db().execute("SELECT portrait, revealed FROM npcs WHERE id = ?", (foe["npc_id"],)).fetchone()
+            r = get_db().execute("SELECT portrait, portrait_mask, revealed FROM npcs WHERE id = ?", (foe["npc_id"],)).fetchone()
             if r and r["portrait"] and "portrait" in json.loads(r["revealed"] or "[]"):
                 src = url_for("portrait_file", name=r["portrait"])
-        return {"n": foe["name"], "src": src, "mask": foe["id"] % 40, "look": foe["look"]}
+                mask = r["portrait_mask"] if r["portrait_mask"] >= 0 else mask
+        return {"n": foe["name"], "src": src, "mask": mask, "look": foe["look"]}
 
     def person(kind, who, foes, pools):
         """Кто поставил — для всех. key одинаков у одного участника, по нему сцена узнаёт лидера."""
@@ -556,7 +557,7 @@ def install(a):
         step = read_price(f.get("step")) or auto_step(start)
         floor = read_price(f.get("floor"))
         return {"start": start, "step": step, "floor": floor or None, "mode": "sealed" if f.get("mode") == "sealed" else "open",
-                "pitch": (f.get("pitch") or "").strip()[:300], "truth": (f.get("truth") or "").strip()[:600], "gift": (f.get("gift") or "").strip()[:1000]}
+                "pitch": (f.get("pitch") or "").strip()[:360], "truth": (f.get("truth") or "").strip()[:750], "gift": (f.get("gift") or "").strip()[:1200]}
 
     def count_of(f):
         n = words(f.get("qty")) or "1"
@@ -581,7 +582,7 @@ def install(a):
         if f.get("kind") == DEED:
             data = {}
             if (f.get("notes") or "").strip():
-                data["notes"] = f["notes"].strip()[:1000]
+                data["notes"] = f["notes"].strip()[:1200]
             a.item_pic_take(f.get, data)
             return put_lot(au, {"name": name, "kind": DEED, "data": dumps(data), "qty": 1, **prices(f)})
         x = kit.make_good(au["campaign_id"], {**f.to_dict(), "price": "", "qty": ""})
@@ -635,7 +636,7 @@ def install(a):
         if len(foes_of(au["id"])) >= MAX_FOES:
             raise Stop(f"Соперников может быть {MAX_FOES}.")
         npc = db.execute("SELECT * FROM npcs WHERE id = ? AND campaign_id = ?", (f.get("npc", type=int), au["campaign_id"])).fetchone()
-        name = words(f.get("name"), 60)
+        name = words(f.get("name"), 75)
         if npc and not name:
             name = npc["name"] if "name" in json.loads(npc["revealed"] or "[]") else "Незнакомый гость"
         if not name:
@@ -662,7 +663,7 @@ def install(a):
         if act == "set":
             k, v = f.get("k"), f.get("v")
             if k in ("title", "host"):
-                touch(au, **{k: words(v, 120 if k == "title" else 60) or (au["title"] if k == "title" else "")})
+                touch(au, **{k: words(v, 150 if k == "title" else 75) or (au["title"] if k == "title" else "")})
             elif k == "pace" and v in map(str, PACES):
                 touch(au, pace=int(v))
             elif k in ("tv", "catalog"):
@@ -715,7 +716,7 @@ def install(a):
             touch(au, lot_id=lot["id"], count_at=None, line="", problem="")
         elif act == "whisper":
             lot, chid = lot_of(au, f.get("id", type=int)), f.get("hero", type=int)
-            ch, text = everyone(cid).get(chid), (f.get("text") or "").strip()[:300]
+            ch, text = everyone(cid).get(chid), (f.get("text") or "").strip()[:360]
             if ch is None:
                 raise Stop("Выберите героя.")
             hints = {k: v for k, v in {**lot["hints"], str(chid): text}.items() if v}
@@ -770,7 +771,7 @@ def install(a):
         elif act == "drop":
             drop_lot(au, lot, "off")
         elif act == "line":
-            touch(au, line=words(f.get("text"), 160))
+            touch(au, line=words(f.get("text"), 200))
         elif act == "unbid":
             if not bids:
                 raise Stop("Ставок нет.")
@@ -931,7 +932,7 @@ def install(a):
                 abort(403)
 
             def make():
-                aid = get_db().execute("INSERT INTO auctions (campaign_id, gm_id, title, host, created_at) VALUES (?, ?, ?, ?, ?)", (cid, a.current_user()["id"], words(request.form.get("title"), 120) or "Аукцион", words(request.form.get("host"), 60), a.now())).lastrowid
+                aid = get_db().execute("INSERT INTO auctions (campaign_id, gm_id, title, host, created_at) VALUES (?, ?, ?, ?, ?)", (cid, a.current_user()["id"], words(request.form.get("title"), 150) or "Аукцион", words(request.form.get("host"), 75), a.now())).lastrowid
                 return cid, url_for("auction", aid=aid)
             return done(None, make, url_for("auctions", cid=cid))
         live = opened(cid)

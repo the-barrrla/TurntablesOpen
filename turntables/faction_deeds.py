@@ -105,7 +105,7 @@ def install(a):
     # ------------------------------------------------------------------ ответ
     def act_deed(cid, form):
         r, said = of(cid, form), []
-        why, show = " ".join((form.get("why") or "").split())[:200], form.get("show") if form.get("show") in ("all", "rel", "none") else "all"
+        why, show = " ".join((form.get("why") or "").split())[:240], form.get("show") if form.get("show") in ("all", "rel", "none") else "all"
         book, picked = fac.book(cid), {}
         for fid in book:
             d = form.get(f"d{fid}", type=int) or 0

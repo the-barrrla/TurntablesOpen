@@ -4,7 +4,7 @@
 <div class="hb-bar{{ ' hb-bar-gm' if is_admin }}" data-hb-bar>
   <p class="hb-state">
     {%- if hb.offer %}<span class="hb-tag hb-tag-offer">{{ icon('u-chat') }} Ждёт Мастера</span>
-    {%- elif hb.own %}<span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Своё Мастера</span>
+    {%- elif hb.own %}<span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Своё</span>
     {%- elif hb.hidden %}<span class="hb-tag hb-tag-hidden">{{ icon('u-eye-off') }} Нет в мире</span>
     {%- elif hb.fields or text_changed_short(sec, rid) %}<span class="hb-tag hb-tag-edit">{{ icon('u-edit') }} Изменено Мастером</span>{% if not hb.fields %} <span class="hb-note">кратко</span>{% endif %}
     {%- endif %}
@@ -37,7 +37,7 @@
     {% endif %}
     {% if hb.own %}
     <form method="post" action="{{ url_for('hb_delete', sec=sec, rid=rid) }}"
-      data-sure="{{ 'Удалить «' ~ rec_name ~ '» из справочника?' ~ (' Это есть у героев: ' ~ (hb.holders|map(attribute=1)|join(', ')) ~ ' — у них поле станет пустым.' if hb.holders else '') }}" data-sure-yes="Удалить">
+      data-sure="{{ 'Удалить «' ~ rec_name ~ '» из справочника?' ~ (' Это есть у героев: ' ~ (hb.holders|map(attribute=1)|join(', ')) ~ (' — владение у них пропадёт.' if hb.kind == 'item' else ' — у них поле станет пустым.') if hb.holders else '') }}" data-sure-yes="Удалить">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-small btn-danger-ghost">{{ icon('u-trash') }} Удалить</button></form>
     {% endif %}

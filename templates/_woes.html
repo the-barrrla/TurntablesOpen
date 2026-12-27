@@ -13,7 +13,7 @@
     <div class="cm-kinds" role="radiogroup" aria-label="Что случилось">
       {% for k, v in WOE_KINDS.items() %}<label class="cm-kind"><input type="radio" name="k" value="{{ k }}"{{ ' checked' if loop.first }}><span>{{ icon(v[1]) }} {{ v[0] }}</span></label>{% endfor %}
     </div>
-    <label>Название <span class="muted small">(необязательно)</span><input name="n" maxlength="60" placeholder="Северный предел, долина Белой…" autocomplete="off"></label>
+    <label>Название <span class="muted small">(необязательно)</span><input name="n" maxlength="75" placeholder="Северный предел, долина Белой…" autocomplete="off"></label>
     <label class="switch sw-line"><input type="checkbox" name="show" value="1"><span class="slider"></span> Видно игрокам и на ТВ</label>
     <div class="row cm-dlg-foot"><button type="button" class="linkbtn cm-danger" data-woe-del hidden>{{ icon('u-trash') }} Убрать</button>
       <button type="button" class="btn btn-ghost" data-woe-re hidden>{{ icon('u-undo') }} Обвести заново</button>

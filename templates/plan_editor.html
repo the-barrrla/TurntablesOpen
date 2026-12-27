@@ -10,7 +10,7 @@
   <h1 class="sr-only">Редактор мест</h1>
   <header class="wm-top">
     <a class="icon-btn" href="{{ cfg.back }}" data-wm-back aria-label="Назад" data-tip="Назад">←</a>
-    <input class="wm-name" data-wm-name maxlength="70" value="{{ cfg.title }}" placeholder="Название места" aria-label="Название места" autocomplete="off">
+    <input class="wm-name" data-wm-name maxlength="85" value="{{ cfg.title }}" placeholder="Название места" aria-label="Название места" autocomplete="off">
     <span class="wm-state" data-wm-state role="status"></span>
     <button type="button" class="icon-btn" data-wm-undo aria-label="Отменить" data-tip="Отменить (Ctrl+Z)" disabled>{{ icon('u-undo') }}</button>
     <button type="button" class="icon-btn wm-redo" data-wm-redo aria-label="Вернуть" data-tip="Вернуть (Ctrl+Shift+Z)" disabled>{{ icon('u-undo') }}</button>
@@ -49,7 +49,7 @@
         <label class="switch"><input type="checkbox" data-want="traps" checked><span class="slider"></span> Ловушки</label></div></div>
       <label class="pm-num">Героев <input type="number" min="1" max="12" inputmode="numeric" data-pm-heroes value="{{ cfg.party.n }}"></label>
       <label class="pm-num">Уровень <input type="number" min="1" max="20" inputmode="numeric" data-pm-level value="{{ cfg.party.level }}"></label>
-      <label class="pm-title">Название <span class="tm-with"><input data-pm-title maxlength="70" autocomplete="off"><button type="button" class="icon-btn" data-pm-name aria-label="Придумать название" data-tip="Придумать название">{{ icon('u-dice') }}</button></span></label>
+      <label class="pm-title">Название <span class="tm-with"><input data-pm-title maxlength="85" autocomplete="off"><button type="button" class="icon-btn" data-pm-name aria-label="Придумать название" data-tip="Придумать название">{{ icon('u-dice') }}</button></span></label>
     </div>
     <p class="wm-err" data-pm-err role="alert" hidden></p>
     <div class="row cm-dlg-foot"><button type="button" class="btn btn-ghost" data-pm-no>Отмена</button><button type="button" class="btn btn-ghost" data-pm-edit>Сначала поправить</button><button type="button" class="btn" data-pm-go>Построить</button></div>

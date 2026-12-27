@@ -49,7 +49,7 @@ def install(a):
         who = fac.hero(f.cid, m["ref_id"]) if m else None
         if who is None:
             raise fac.Stop("Этого героя во фракции уже нет.")
-        rank, give = words(form.get("rank"), 60), words(form.get("gives"), 200)
+        rank, give = words(form.get("rank"), 75), words(form.get("gives"), 240)
         if not rank:
             raise fac.Stop("Впишите звание.")
         if rank == m["rank"]:

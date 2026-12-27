@@ -141,8 +141,8 @@ def outcome(p, side):
 
 def clean(p):
     """Своя болезнь из формы — в тот же вид, что из книги."""
-    out = {"name": " ".join(str(p.get("name") or "").split())[:60], "who": " ".join(str(p.get("who") or "").split())[:80],
-           "feel": " ".join(str(p.get("feel") or "").split())[:400], "heal": " ".join(str(p.get("heal") or "").split())[:120] or LIGHT}
+    out = {"name": " ".join(str(p.get("name") or "").split())[:75], "who": " ".join(str(p.get("who") or "").split())[:100],
+           "feel": " ".join(str(p.get("feel") or "").split())[:500], "heal": " ".join(str(p.get("heal") or "").split())[:150] or LIGHT}
     out["ab"] = p.get("ab") if p.get("ab") in ("str", "dex", "con", "int", "wis", "cha") else "con"
     try:
         out["dc"] = max(1, min(40, int(p.get("dc") or 12)))

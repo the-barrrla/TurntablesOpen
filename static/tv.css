@@ -129,7 +129,7 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
 @media (prefers-reduced-motion: reduce) { .tv-dodge { animation: none; } }
 .tv-avatar { width: 3.6rem; height: 3.6rem; border-radius: var(--r-lg); object-fit: cover; flex: 0 0 auto; display: grid; place-items: center;
   background: var(--accent-soft); color: var(--accent2); font-family: var(--font-head); font-size: var(--fs-2xl); border: 1px solid var(--border); }
-.tv-avatar.silhouette svg { width: 70%; height: 70%; fill: var(--muted); }
+.tv-avatar.silhouette svg { inset: 0; margin: auto; width: 70%; height: 70%; fill: var(--muted); }
 .tv-avatar.silhouette span { display: none; }
 .tv-hero-body { flex: 1; min-width: 0; }
 .tv-hero-name { font-family: var(--font-head); font-size: var(--fs-xl); color: var(--accent2); line-height: 1.15; text-wrap: balance; }
@@ -208,7 +208,11 @@ html.tv-html { font-size: calc(var(--tvz, 1) * clamp(13px, min(1.2vw, 2.15vh), 4
   border-radius: var(--r-xl); background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--border); animation: tv-swap .6s ease-out; }
 .tv-npc-portrait { width: 5rem; height: 5rem; border-radius: var(--r-lg); object-fit: cover; flex: 0 0 auto; display: grid; place-items: center; background: var(--accent-soft); }
 .tv-npc > .tv-npc-portrait { width: 100%; height: auto; aspect-ratio: 1 / var(--npc-ar, 1.25); border-radius: 0; object-position: 50% 20%; }
-.tv-npc-portrait.silhouette svg { width: 45%; height: 45%; fill: var(--muted); }
+/* НПС в рамке: на месте картинки — подсвеченный фон, посередине рамка */
+.tv-npc-stage { background: radial-gradient(closest-side, var(--accent-soft), transparent); }
+.tv-npc-frame { width: 94%; aspect-ratio: 1; }
+.tv-npc-frame > .silhouette span { display: none; }
+.tv-npc-portrait.silhouette svg { inset: 0; margin: auto; width: 45%; height: 45%; fill: var(--muted); }
 .tv-npc-portrait.silhouette span { display: none; }
 .tv-npc-body { min-width: 0; padding: calc(var(--npc-fs) * .45) calc(var(--npc-fs) * .6) calc(var(--npc-fs) * .6); }
 .tv-npc-name { font-family: var(--font-head); font-size: var(--npc-fs); line-height: 1.12; color: var(--accent2); text-wrap: balance; overflow-wrap: normal; }

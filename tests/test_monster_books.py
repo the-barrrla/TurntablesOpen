@@ -154,7 +154,7 @@ A.bestiary.get = real
 econ = {a["name"]: a["econ"] for a in opt["monster_actions"]}
 ok(econ.get("бонусное: Рывок в сторону") == "bonus" and econ.get("легендарное: Луч из глаз") == "free" and econ.get("Укус") == "action", f"окно «Действие»: чем платят за действие — {econ}")
 v = B.form_values(dict(B.SRD_BY_ID["goblin"], bonus=[{"n": "Рывок", "l": "Отход."}]))
-ok("Рывок (бонусное действие): Отход." in v["actions"], "«Сделать своего на основе» не теряет бонусные действия")
+ok("Рывок (бонусное действие): Отход." in v["actions"], "«На основе» не теряет бонусные действия")
 
 # ---------- 4. облики друида, призыв, встречи ----------
 beasts = {b["ref"][4:] for b in shapes.beasts(30)}

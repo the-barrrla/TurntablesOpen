@@ -83,11 +83,11 @@ def install(a):
 
     # ------------------------------------------------------------------ действия на странице фракции
     def fields(form):
-        title = words(form.get("title"), 80)
+        title = words(form.get("title"), 100)
         if not title:
             raise fac.Stop("Впишите, чего добивается фракция.")
         size = form.get("size", type=int)
-        return title, words(form.get("what"), 160), size if size in SIZES else 6, int(form.get("shown") == "1")
+        return title, words(form.get("what"), 200), size if size in SIZES else 6, int(form.get("shown") == "1")
 
     def may_show(f, shown):
         if shown and not f.known:

@@ -19,6 +19,7 @@ import math
 from flask import request
 
 from . import bestiary
+from . import vtt_vision, vtt_walls
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS vtt_groups (       -- группы врагов кампании: состав для постановки одним касанием
@@ -86,7 +87,7 @@ def spaced(n):
 def fmt_mult(m):
     return str(m).rstrip("0").rstrip(".").replace(".", ",") if m != int(m) else str(int(m))
 
-MAX_LIGHTS, MAX_WALLS = 50, 700
+MAX_LIGHTS, MAX_WALLS = vtt_vision.LIGHT_BUDGET, vtt_walls.WALL_BUDGET       # сверх этого поле работает, но с предупреждением
 
 
 def _dist(px, py, w):
@@ -288,7 +289,7 @@ def install(a, K):
                 return K.fail(f"Групп слишком много (больше {MAX_GROUPS}), удалите лишние.", 409, "many")
             items = [[ref, min(20, n)] for ref, n in count.items()]
             names = [(bestiary.get(ref, db)["name"], n) for ref, n in items]
-            title = " ".join((f.get("title") or "").split())[:60] or ", ".join(f"{nm} × {n}" if n > 1 else nm for nm, n in names)[:60]
+            title = " ".join((f.get("title") or "").split())[:75] or ", ".join(f"{nm} × {n}" if n > 1 else nm for nm, n in names)[:75]
             mons = [t for t in rows if t["monster"] in count]
             db.execute("INSERT INTO vtt_groups (campaign_id, title, items, hidden, created_at) VALUES (?, ?, ?, ?, ?)",
                        (cid, title, json.dumps(items, ensure_ascii=False), 1 if all(t["hidden"] for t in mons) else 0, a.now()))

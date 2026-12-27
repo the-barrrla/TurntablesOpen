@@ -175,7 +175,7 @@ def install(a):
         add_item(ch, snap, rec["name"], kind, weight, data, qty)
 
     def own(ch, snap, name, notes, weight=0, kind="other"):
-        add_item(ch, snap, name[:80], kind, weight, {"notes": notes})
+        add_item(ch, snap, name[:100], kind, weight, {"notes": notes})
 
     def fill_water(ch, gal, snap):
         """Чистая вода — в пустую посуду стола героя (turntables/food.py). → сколько влилось."""
@@ -200,7 +200,7 @@ def install(a):
         w = form.get("v") or ""
         if w not in [x for x, _ in can(ch, kind)]:
             return "Такой работы нет.", None
-        spec, what, num = WORKS[w], " ".join((form.get("what") or "").split())[:50], form.get("num")
+        spec, what, num = WORKS[w], " ".join((form.get("what") or "").split())[:60], form.get("num")
         if spec.get("what") and not what:
             return f"Впишите: {spec['what'].lower()}.", None
         if spec.get("num"):

@@ -161,7 +161,7 @@
         return '<button type="button" class="tlw-opt" data-tlw-pick="' + esc(o.id) + '" aria-pressed="' + (s.f.pick === o.id) + '"' + (o.no ? ' disabled' : '') + '><b>' + esc(o.n) + '</b><small>' + esc(o.s) + '</small></button>';
       }).join('') + '</div>';
     }
-    return h + '<div class="tlw-line">' + (now.what ? '<label class="tlw-grow">' + esc(now.what) + '<input data-tlw-f="what" maxlength="50" autocomplete="off" value="' + esc(s.f.what || '') + '"></label>' : '') +
+    return h + '<div class="tlw-line">' + (now.what ? '<label class="tlw-grow">' + esc(now.what) + '<input data-tlw-f="what" maxlength="60" autocomplete="off" value="' + esc(s.f.what || '') + '"></label>' : '') +
       (now.num ? '<label class="tlw-num">Итог проверки<input data-tlw-f="num" type="number" min="1" max="60" inputmode="numeric" autocomplete="off" value="' + esc(s.f.num || '') + '"></label>' : '') +
       '<button type="button" class="tlw-go" data-tlw-go' + (stop ? ' disabled' : '') + '>Сделать</button></div>' +
       (now.num ? '<p class="tlw-hint">к20 ' + esc(now.num) + ', ' + esc(now.ab) + ' и владение</p>' : '') + '<p class="tlw-err" role="alert" hidden></p>';

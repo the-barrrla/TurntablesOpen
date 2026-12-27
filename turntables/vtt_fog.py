@@ -289,7 +289,7 @@ def install(a, K):
                 return K.fail("Обведите комнату прямоугольником или многоугольником.")
             if len(rooms(mid)) >= MAX_ROOMS:
                 return K.fail("Слишком много комнат на одном поле.", 409, "many")
-            name = " ".join((f.get("name") or "").split())[:60] or f"Комната {len(rooms(mid)) + 1}"
+            name = " ".join((f.get("name") or "").split())[:75] or f"Комната {len(rooms(mid)) + 1}"
             sid = db.execute("INSERT INTO vtt_shapes (map_id, layer, shape, geom, props, vis, created_at, updated_at) VALUES (?, 'room', ?, ?, ?, 'gm', ?, ?)",
                              (mid, shape["t"], json.dumps(shape), json.dumps({"v": 1, "name": name}, ensure_ascii=False), now(), now())).lastrowid
             K.write_op(m, "edit", [], {f"s{sid}": None}, {f"s{sid}": dict(db.execute("SELECT * FROM vtt_shapes WHERE id = ?", (sid,)).fetchone())}, f"Комната «{name}» обведена")

@@ -15,7 +15,7 @@
 </details>
 {% endif %}
 
-{% if is_admin %}<p><a class="btn btn-small btn-ghost" id="new-campaign" href="{{ url_for('campaign_edit') }}">+ Новая кампания</a></p>{% endif %}
+{% if is_admin %}<p><a class="btn btn-small btn-ghost" id="new-campaign" href="{{ url_for('campaign_edit') }}">{{ icon('u-plus') }} Новая кампания</a></p>{% endif %}
 
 <a class="wiki-teaser" href="{{ url_for('wiki_home') }}">
   <span class="wiki-teaser-icon">{{ icon('u-book') }}</span>

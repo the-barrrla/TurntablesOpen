@@ -31,8 +31,8 @@
       {% endif %}
     </section>
     <div class="row sb-actions">
-      {% if sb.my %}<a class="btn btn-small" href="{{ url_for('bestiary_edit', mid=sb.row_id) }}">✎ Изменить</a>{% endif %}
-      <a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_edit', **{'from': sb.ref}) }}">⧉ Сделать своего на основе</a>
+      {% if sb.my %}<a class="btn btn-small" href="{{ url_for('bestiary_edit', mid=sb.row_id) }}">{{ icon('u-edit') }} Изменить</a>{% endif %}
+      <a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_edit', **{'from': sb.ref}) }}">{{ icon('u-copy') }} На основе</a>
       {% if fight %}<a class="btn btn-small btn-ghost" href="{{ fight.boss }}">{{ icon('u-swirl') }} Фазы босса</a>{% endif %}
       {% for t in tpls or [] %}<a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_edit', **{'from': sb.ref, 'tpl': t.id}) }}" data-tip="Шаблон «{{ t.name }}»|откроется форма своего врага, уже переделанного по правилам шаблона">{{ icon('u-skull') }} {{ t.button }}</a>{% endfor %}
       {% if example %}<a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_template', tid=example.id) }}">{{ icon('u-book') }} Шаблон «{{ example.name }}»</a>{% endif %}

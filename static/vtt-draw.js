@@ -66,10 +66,10 @@ window.VTTDraw = function (api) {
     pinEdit = p || null; pinAt = at || null;
     var v = p ? p.vis : (EDIT ? 'all' : 'all');
     dlg.innerHTML = '<h2>' + ic('u-pin') + ' ' + (p ? 'Метка' : 'Новая метка') + '</h2><form class="vtt-secform">' +
-      '<label>Название <input name="title" maxlength="60" value="' + esc(p ? p.title : '') + '" placeholder="Алтарь"></label>' +
-      '<label>Заметка <textarea name="note" rows="2" maxlength="400">' + esc(p ? p.note : '') + '</textarea></label>' +
+      '<label>Название <input name="title" maxlength="75" value="' + esc(p ? p.title : '') + '" placeholder="Алтарь"></label>' +
+      '<label>Заметка <textarea name="note" rows="2" maxlength="500">' + esc(p ? p.note : '') + '</textarea></label>' +
       '<label>Значок <select name="icon">' + ICONS.map(function (i) { return '<option value="' + i[0] + '"' + (p && p.ik === i[0] ? ' selected' : '') + '>' + i[1] + '</option>'; }).join('') + '</select></label>' +
-      '<label>Статья вики (точное название, необязательно) <input name="article" maxlength="120" value="' + esc(p && p.article ? p.article : '') + '"></label>' +
+      '<label>Статья вики (точное название, необязательно) <input name="article" maxlength="150" value="' + esc(p && p.article ? p.article : '') + '"></label>' +
       (EDIT ? '<label>Материал (необязательно) <select name="handout"><option value="0">— нет —</option>' + (S.mats || []).map(function (h) { return '<option value="' + h.id + '"' + (p && p.handout && p.handout.id === h.id ? ' selected' : '') + '>' + esc(h.title) + '</option>'; }).join('') + '</select></label>' : '') +
       '<label>Кому видна <select name="vis">' + (EDIT ? '<option value="all">Всем</option><option value="gm"' + (v === 'gm' ? ' selected' : '') + '>Только мне (скрыта от игроков)</option>' : '<option value="all">Всем</option><option value="self"' + (v === 'self' ? ' selected' : '') + '>Только мне</option>') + '</select></label>' +
       '</form><div class="row" style="justify-content: flex-end; margin-top: .8em"><button type="button" class="btn btn-ghost" data-pd="x">Отмена</button><button type="button" class="btn" data-pd="ok">' + (p ? 'Сохранить' : 'Поставить') + '</button></div>';
@@ -95,7 +95,7 @@ window.VTTDraw = function (api) {
     if (canDraw() && tool !== 'pin' && tool !== 'erase') {
       h += '<div class="row">' + seg(Object.keys(INK).map(function (k) { return [k, '●', 'color:' + INK[k]]; }), color, 'data-dc') + seg([[2, 'тонко'], [4, 'средне'], [8, 'жирно']], width, 'data-dw') + '</div>' +
         '<div class="row">' + seg([['all', 'Всем'], [EDIT ? 'gm' : 'self', 'Только мне']], vis, 'data-dv') + seg([['60', 'На минуту'], ['0', 'Насовсем']], ttl, 'data-dl') + '</div>';
-      if (tool === 'text') h += '<div class="vd-words"><label>Надпись <input data-dtext maxlength="80" value="' + esc(text) + '" placeholder="Обрыв 30 фт."></label>' + (EDIT && window.MapFontPick ? '<div class="ml-l"><span>Шрифт</span>' + MapFontPick.button(font, 'Как на сайте') + '</div>' : '') + '</div><p class="vtt-muted">Впишите текст и коснитесь поля.</p>';
+      if (tool === 'text') h += '<div class="vd-words"><label>Надпись <input data-dtext maxlength="100" value="' + esc(text) + '" placeholder="Обрыв 30 фт."></label>' + (EDIT && window.MapFontPick ? '<div class="ml-l"><span>Шрифт</span>' + MapFontPick.button(font, 'Как на сайте') + '</div>' : '') + '</div><p class="vtt-muted">Впишите текст и коснитесь поля.</p>';
     }
     if (tool === 'pin') h += '<p class="vtt-muted">Коснитесь поля, чтобы поставить метку с названием и заметкой.</p>';
     if (tool === 'erase') h += '<p class="vtt-muted">Коснитесь рисунка, чтобы убрать его' + (EDIT ? ' (любой)' : ' (свой)') + '.</p>';

@@ -50,7 +50,7 @@
     {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
     <input type="hidden" name="pick" value="{{ picked.i }}"><input type="hidden" name="npc_sex" value="{{ picked.sex }}">
     <label class="gn-f gn-f-wide"><span>Имя</span>
-      <input type="text" name="name" value="{{ picked.text }}" maxlength="80" class="gn-wide gn-text" id="gn-name-pick" autocomplete="off">
+      <input type="text" name="name" value="{{ picked.text }}" maxlength="100" class="gn-wide gn-text" id="gn-name-pick" autocomplete="off">
       <small class="muted">Можно поправить: так и скопируется, и попадёт в НПС.</small></label>
     <div class="gn-acts">
       <button type="button" class="btn btn-ghost" data-gn-copy="gn-name-pick">{{ icon('u-copy') }} Скопировать</button>

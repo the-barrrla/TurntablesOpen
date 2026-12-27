@@ -3,8 +3,8 @@
 <form class="aff-form" data-aff-form action="{{ url_for('lyc_own', cid=c.id) }}">
   {% if own %}<input type="hidden" name="own" value="{{ own }}">{% endif %}
   <div class="aff-row2">
-    <label class="aff-f"><span>Название</span><input name="name" maxlength="40" autocomplete="off" value="{{ p.name or '' }}" placeholder="Лис-оборотень" required></label>
-    <label class="aff-f"><span>Зверь</span><input name="beast" maxlength="24" autocomplete="off" value="{{ p.beast or '' }}" placeholder="лис" required></label>
+    <label class="aff-f"><span>Название</span><input name="name" maxlength="50" autocomplete="off" value="{{ p.name or '' }}" placeholder="Лис-оборотень" required></label>
+    <label class="aff-f"><span>Зверь</span><input name="beast" maxlength="30" autocomplete="off" value="{{ p.beast or '' }}" placeholder="лис" required></label>
   </div>
   <div class="aff-row4">
     <label class="aff-f"><span>Растёт</span>{{ picked('ab', abil, p.ab) }}</label>
@@ -18,7 +18,7 @@
   </div>
   {% for i in [1, 2] %}{% set w = atk[i - 1] %}
   <div class="aff-row4">
-    <label class="aff-f"><span>Атака {{ i }}</span><input name="atk{{ i }}" maxlength="40" autocomplete="off" value="{{ w[0] }}" placeholder="{{ 'Укус' if i == 1 else 'нет' }}"></label>
+    <label class="aff-f"><span>Атака {{ i }}</span><input name="atk{{ i }}" maxlength="50" autocomplete="off" value="{{ w[0] }}" placeholder="{{ 'Укус' if i == 1 else 'нет' }}"></label>
     <label class="aff-f"><span>Урон</span><input name="dice{{ i }}" maxlength="8" autocomplete="off" value="{{ w[1] }}" placeholder="1к6"></label>
     <label class="aff-f"><span>Вид урона</span><select name="dt{{ i }}">{% for d in dts %}<option{{ ' selected' if d == w[2] }}>{{ d }}</option>{% endfor %}</select></label>
     <label class="aff-f"><span>В облике</span>{{ picked('in' ~ i, [('both', 'Зверь и гибрид'), ('beast', 'Только зверь'), ('hybrid', 'Только гибрид')], w[3]) }}</label>
@@ -29,10 +29,10 @@
   </div>
   {{ ap.toggle('immune', 'Не ранит оружие без магии и серебра', p.immune) }}
   <div class="aff-row2">
-    <label class="aff-f"><span>Мировоззрение принявшего</span><input name="align" maxlength="40" autocomplete="off" value="{{ p.align or '' }}" placeholder="нейтральное"></label>
-    <label class="aff-f"><span>Что ещё умеет (сайт напомнит)</span><input name="own_text" maxlength="200" autocomplete="off" value="{{ note }}"></label>
+    <label class="aff-f"><span>Мировоззрение принявшего</span><input name="align" maxlength="50" autocomplete="off" value="{{ p.align or '' }}" placeholder="нейтральное"></label>
+    <label class="aff-f"><span>Что ещё умеет (сайт напомнит)</span><input name="own_text" maxlength="240" autocomplete="off" value="{{ note }}"></label>
   </div>
-  <label class="aff-f"><span>Первые знаки словами (увидит игрок)</span><textarea name="feel" rows="2" maxlength="300">{{ p.feel or '' }}</textarea></label>
+  <label class="aff-f"><span>Первые знаки словами (увидит игрок)</span><textarea name="feel" rows="2" maxlength="360">{{ p.feel or '' }}</textarea></label>
   <div class="aff-foot"><button class="btn" name="do" value="save">Сохранить</button><button class="btn btn-ghost" name="do" value="curse">Сохранить и проклясть</button>
     {% if own %}<button type="button" class="btn btn-ghost aff-drop" data-aff-post="{{ url_for('lyc_own', cid=c.id) }}" data-fields='{"do": "drop", "own": {{ own }}}'>{{ icon('u-trash') }} Удалить</button>{% endif %}
     <button type="button" class="btn btn-ghost" data-aff-go="list:lyc">Отмена</button></div>

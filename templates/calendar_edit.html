@@ -26,8 +26,8 @@
   {{ grip('месяц') }}
   <span class="ce-idx" data-ce-idx>{{ i }}</span>
   <span class="ce-mname">
-    <input name="month_name" value="{{ m.name }}" maxlength="30" required placeholder="Название месяца" aria-label="Название месяца" data-ce-mname>
-    <label class="ce-gen"><span>в дате: 14</span><input name="month_gen" value="{{ m.gen or '' }}" maxlength="30" placeholder="{{ gen(m.name) if m.name else '…' }}" aria-label="Как месяц звучит в дате" data-ce-gen></label>
+    <input name="month_name" value="{{ m.name }}" maxlength="36" required placeholder="Название месяца" aria-label="Название месяца" data-ce-mname>
+    <label class="ce-gen"><span>в дате: 14</span><input name="month_gen" value="{{ m.gen or '' }}" maxlength="36" placeholder="{{ gen(m.name) if m.name else '…' }}" aria-label="Как месяц звучит в дате" data-ce-gen></label>
   </span>
   {{ stepper('month_days', m.days, 1, limits.days, 'дн.', 'Дней в месяце') }}
   <input type="hidden" name="month_season" value="{{ m.season if m.season in smap else '' }}" data-ce-season>
@@ -47,7 +47,7 @@
   </details>
   <input type="hidden" name="season_key" value="{{ s.key }}" data-ce-skey>
   <input type="hidden" name="season_color" value="{{ s.color }}" data-ce-color>
-  <input name="season_name" value="{{ s.name }}" maxlength="24" required placeholder="Название сезона" aria-label="Название сезона" data-ce-sname>
+  <input name="season_name" value="{{ s.name }}" maxlength="30" required placeholder="Название сезона" aria-label="Название сезона" data-ce-sname>
   <span class="ce-sdays" data-ce-sdays>{% set n = sdays.get(s.key, 0) %}{{ n }} {{ n|plural('день', 'дня', 'дней') }}</span>
   {{ del('сезон') }}
 </li>
@@ -65,7 +65,7 @@
 <li class="ce-row ce-era" data-ce-row="era">
   {{ grip('эпоху') }}
   <span class="ce-idx" data-ce-idx>{{ i }}</span>
-  <input name="era_name" value="{{ e.name }}" maxlength="40" placeholder="Эпоха Драконов" aria-label="Название эпохи" data-ce-ename>
+  <input name="era_name" value="{{ e.name }}" maxlength="50" placeholder="Эпоха Драконов" aria-label="Название эпохи" data-ce-ename>
   <input name="era_short" value="{{ e.short }}" maxlength="12" class="ce-short" placeholder="сокр." aria-label="Подпись в дате" title="Подпись в дате: «1024 Э.Д.»" data-ce-eshort>
   <span class="ce-years" data-ce-years{{ ' hidden' if last }}>{{ stepper('era_years', e.years or 1000, 1, limits.years, 'лет', 'Сколько лет длилась эпоха') }}</span>
   <span class="ce-now" data-ce-now{{ '' if last else ' hidden' }}>идёт сейчас</span>
@@ -91,7 +91,7 @@
   {% if cid %}<input type="hidden" name="cid" value="{{ cid }}">{% endif %}
 
   <header class="ce-head">
-    <input class="ce-title" name="name" value="{{ cfg.name }}" maxlength="40" required placeholder="Название календаря" aria-label="Название календаря">
+    <input class="ce-title" name="name" value="{{ cfg.name }}" maxlength="50" required placeholder="Название календаря" aria-label="Название календаря">
     <p class="ce-sub">
       {% if is_default %}<span class="ce-badge" title="По нему живут кампании, которым свой календарь не выбран">{{ icon('u-crown') }} основной</span>{% endif %}
       {% if not calid %}<span class="ce-badge ce-badge-new">новый</span>{% endif %}

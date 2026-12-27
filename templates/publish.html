@@ -73,7 +73,7 @@
       <td class="muted small">{{ when(a.updated_at) }}</td>
       <td class="pub-row-act">
         <a class="btn btn-small btn-ghost" href="{{ url_for('article', title=a.title, **{'as': 'player'}) }}" title="Как видят игроки">{{ icon('u-eye') }}</a>
-        <a class="btn btn-small btn-ghost" href="{{ url_for('edit', title=a.title) }}" title="Править">{{ icon('u-edit') }}</a>
+        <a class="btn btn-small btn-ghost" href="{{ url_for('edit', title=a.title) }}" title="Изменить">{{ icon('u-edit') }}</a>
         <button class="btn btn-small{{ '' if a.is_secret else ' btn-ghost' }}" name="one" value="{{ a.id }}" formaction="{{ url_for('publish') }}" data-act="{{ 'publish' if a.is_secret else 'hide' }}">{{ 'Опубликовать' if a.is_secret else 'Скрыть' }}</button>
       </td>
     </tr>

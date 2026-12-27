@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS screen_was (           -- прежние тексты
 );
 CREATE INDEX IF NOT EXISTS screen_was_key ON screen_was (key, cid);
 """
-KEEP, LIMIT = 10, 8000
+KEEP, LIMIT = 10, 10000
 
 # Кусок раздела ↔ подсказки к словам о том же правиле: окно показывает оба текста, чтобы они не разошлись.
 RELATED = {

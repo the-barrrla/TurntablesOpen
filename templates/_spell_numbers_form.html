@@ -28,7 +28,7 @@
         <label>Область <select name="shape"><option value="">нет</option>{% for k, v in spell_shapes.items() %}<option value="{{ k }}" {{ 'selected' if n.shape == k }}>{{ v }}</option>{% endfor %}</select></label>
         <label>Футов <input name="ft" type="number" min="0" value="{{ n.ft or '' }}"></label>
         <label>Состояние <select name="cond"><option value="">нет</option>{% for c in conditions_all %}<option value="{{ c.id }}" {{ 'selected' if n.cond == c.id }}>{{ c.name }}</option>{% endfor %}</select></label>
-        <label class="sn-wide">Пометка для стола <input name="note" maxlength="160" value="{{ n.note or '' }}" placeholder="чего числами не сказать: «три луча, у каждого своя атака»"></label>
+        <label class="sn-wide">Пометка для стола <input name="note" maxlength="200" value="{{ n.note or '' }}" placeholder="чего числами не сказать: «три луча, у каждого своя атака»"></label>
       </div>
       <datalist id="dtypes-sn">{% for t in ['рубящий','колющий','дробящий','огонь','холод','электричество','звук','кислота','яд','некротический','излучение','силовое поле','психический'] %}<option value="{{ t }}">{% endfor %}</datalist>
       <div class="row"><button class="btn btn-small" name="action" value="save">Сохранить как проверенные</button>

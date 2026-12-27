@@ -56,9 +56,9 @@ r = save("travel/nav", "Следопыт ведёт без проверки.\r\n
 ok(r.status_code == 200 and r.get_json()["changed"] == 1, "сохранено")
 ok(q("SELECT text FROM screen_texts")[0]["text"] == "Следопыт ведёт без проверки.\n| Где | Сл |\n| Лес | 12 |", "пустые строки и хвосты убраны")
 html = rule(gm, "travel")
-ok("Следопыт ведёт" in html and "ваш текст" in html, "на ширме новый текст с пометкой для Мастера")
+ok("Следопыт ведёт" in html and ">изменено</span>" in html, "на ширме новый текст с пометкой для Мастера")
 html = rule(pl, "travel")
-ok("Следопыт ведёт" in html and "ваш текст" not in html, "игрок видит новый текст без пометки")
+ok("Следопыт ведёт" in html and ">изменено</span>" not in html, "игрок видит новый текст без пометки")
 ok("Следопыт ведёт" not in rule(gm, "travel", other), "другая кампания — по-прежнему")
 
 # ---------------------------------------------------------------- для всех кампаний
@@ -73,7 +73,7 @@ save("travel/nav", "Общий текст 2.", c=other)
 ok(not q("SELECT 1 FROM screen_texts WHERE cid = ?", (other,)), "совпал с общим — своя правка снята")
 save("travel/nav", RS.site_text("travel/nav"))
 ok("Проводник бросает" in rule(gm, "travel") and "Общий текст 2" in rule(gm, "travel", other), "в одной кампании можно вернуть текст книги поверх общего")
-ok("ваш текст" not in rule(gm, "travel"), "и он уже не «ваш»")
+ok(">изменено</span>" not in rule(gm, "travel"), "и он уже не «ваш»")
 save("travel/nav", RS.site_text("travel/nav"), all="1")
 ok(not q("SELECT 1 FROM screen_texts"), "вернули текст сайта для всех — правок нет")
 

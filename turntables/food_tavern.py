@@ -93,7 +93,7 @@ def clean_rows(f):
     """Строки меню из формы (templates/_tavern_rows.html). → (строки, ошибка)."""
     out = []
     for k in f.getlist("row")[:MAX_ROWS]:
-        name = " ".join((f.get(f"n{k}") or "").split())[:120]
+        name = " ".join((f.get(f"n{k}") or "").split())[:150]
         if not name:
             continue
         cp = cp_of(f.get(f"cp{k}"))
@@ -150,7 +150,7 @@ def install(a):
         if err:
             flash(err, "error")
             return redirect(request.form.get("back") if (request.form.get("back") or "").startswith("/campaign/") else url_for("taverns", cid=cid))
-        title = " ".join((request.form.get("title") or "").split())[:120] or "Таверна"
+        title = " ".join((request.form.get("title") or "").split())[:150] or "Таверна"
         tid = get_db().execute("INSERT INTO taverns (campaign_id, title, data, created_at) VALUES (?, ?, ?, ?)",
                                (cid, title, json.dumps({"rows": rows}, ensure_ascii=False), a.now())).lastrowid
         if request.form.get("open"):
@@ -181,7 +181,7 @@ def install(a):
             if err:
                 flash(err, "error")
                 return redirect(url_for("tavern_page", tid=tid))
-            title = " ".join((request.form.get("title") or "").split())[:120] or t["title"]
+            title = " ".join((request.form.get("title") or "").split())[:150] or t["title"]
             db.execute("UPDATE taverns SET title = ?, data = ? WHERE id = ?", (title, json.dumps({"rows": rows}, ensure_ascii=False), tid))
             if act == "open":
                 open_menu(get(tid))

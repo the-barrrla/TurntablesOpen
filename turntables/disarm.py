@@ -175,7 +175,7 @@ def install(a):
         if d is None:
             return None, "Впишите оба к20 своей атаки." if mode in ("adv", "dis") else "Впишите, что выпало на к20 вашей атаки."
         extra = max(-20, min(40, num(f, "ct_extra") or 0))
-        item = " ".join((f.get("dis_item") or "").split())[:40]
+        item = " ".join((f.get("dis_item") or "").split())[:50]
         hold = next((h for h in held(cid, f["ct_target"]) if h["id"] == f.get("dis_hold")), None) if can_see_held(f["ct_target"]) else None
         return {"a_total": d + s["bonus"] + extra, "item": hold["name"] if hold else item, "hold": hold["id"] if hold else "",
                 "mode": mode_text, "t_mode": s["t_mode"], "t_why": s["t_why"], "used": picked(f),

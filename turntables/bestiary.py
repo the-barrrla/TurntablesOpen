@@ -62,11 +62,11 @@ def _int(v, default=0, lo=-99, hi=9999):
         return default
 
 
-def _txt(v, n=200):
+def _txt(v, n=240):
     return " ".join((v or "").split())[:n]
 
 
-def _list(v, n=200):
+def _list(v, n=240):
     """Поле из нескольких значений через запятую: без лишней запятой в конце («огонь, » из подсказки)."""
     return _txt(v, n).strip(" ,;")
 
@@ -102,22 +102,22 @@ def lines_text(items):
 
 def clean_custom(form):
     """Данные своего врага из формы. Возвращает (name, data)."""
-    name = _txt(form.get("name"), 80)
+    name = _txt(form.get("name"), 100)
     data = {
         "size": form.get("size") if form.get("size") in SIZES else "Средний",
-        "type": _txt(form.get("type"), 60), "align": _txt(form.get("align"), 60),
-        "ac": _int(form.get("ac"), 10, 0, 40), "ac_note": _list(form.get("ac_note"), 60),
+        "type": _txt(form.get("type"), 75), "align": _txt(form.get("align"), 75),
+        "ac": _int(form.get("ac"), 10, 0, 40), "ac_note": _list(form.get("ac_note"), 75),
         "hp": _int(form.get("hp"), 1, 1, 9999), "hd": _txt(form.get("hd"), 30).replace("d", "к"),
-        "speed": _list(form.get("speed"), 120),
+        "speed": _list(form.get("speed"), 150),
         "ab": [_int(form.get(f"ab{i}"), 10, 1, 30) for i in range(6)],
-        "saves": _list(form.get("saves"), 120), "skills": _list(form.get("skills"), 200),
-        "vuln": _list(form.get("vuln"), 200), "res": _list(form.get("res"), 200), "imm": _list(form.get("imm"), 200),
-        "cimm": _list(form.get("cimm"), 200), "senses": _list(form.get("senses"), 200), "langs": _list(form.get("langs"), 200),
+        "saves": _list(form.get("saves"), 150), "skills": _list(form.get("skills"), 240),
+        "vuln": _list(form.get("vuln"), 240), "res": _list(form.get("res"), 240), "imm": _list(form.get("imm"), 240),
+        "cimm": _list(form.get("cimm"), 240), "senses": _list(form.get("senses"), 240), "langs": _list(form.get("langs"), 240),
         "cr": _txt(form.get("cr"), 8) or "0",
         "traits": parse_lines(form.get("traits")), "actions": parse_lines(form.get("actions")),
         "reactions": parse_lines(form.get("reactions")), "legendary": parse_lines(form.get("legendary")),
         "lair": parse_lines(form.get("lair")),
-        "notes": (form.get("notes") or "").replace("\r\n", "\n").strip(), "base": _txt(form.get("base"), 60),
+        "notes": (form.get("notes") or "").replace("\r\n", "\n").strip(), "base": _txt(form.get("base"), 75),
     }
     return name, data
 

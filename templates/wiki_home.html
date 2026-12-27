@@ -8,10 +8,10 @@
       <p class="muted">Места, фракции, НПС, артефакты, боги и события ({{ total }} {{ total|plural('статья', 'статьи', 'статей') }})</p>
     </div>
     <div class="wk-acts">
-      {% if is_admin %}<a class="btn" href="{{ url_for('edit') }}">+ Новая статья</a>
-      <a class="btn btn-ghost" href="{{ url_for('board_new') }}" title="Холст, как в Obsidian: карточки, рамки и стрелки">+ Доска</a>
-      <a class="btn btn-ghost" href="{{ url_for('sheet_new') }}" title="Таблица, как в Excel: из файла .xlsx, CSV или с нуля">+ Таблица</a>
-      <a class="btn btn-ghost" href="{{ url_for('base_new') }}" title="База, как в Obsidian: таблица или карточки статей, отобранных по свойствам и меткам">+ База</a>{% endif %}
+      {% if is_admin %}<a class="btn" href="{{ url_for('edit') }}">{{ icon('u-plus') }} Новая статья</a>
+      <a class="btn btn-ghost" href="{{ url_for('board_new') }}" title="Холст, как в Obsidian: карточки, рамки и стрелки">{{ icon('u-plus') }} Новая доска</a>
+      <a class="btn btn-ghost" href="{{ url_for('sheet_new') }}" title="Таблица, как в Excel: из файла .xlsx, CSV или с нуля">{{ icon('u-plus') }} Новая таблица</a>
+      <a class="btn btn-ghost" href="{{ url_for('base_new') }}" title="База, как в Obsidian: таблица или карточки статей, отобранных по свойствам и меткам">{{ icon('u-plus') }} Новая база</a>{% endif %}
       <details class="menu wk-more">
         <summary class="btn btn-ghost">Ещё<span class="camp-chev" aria-hidden="true"></span></summary>
         <div class="dropdown">
@@ -89,7 +89,7 @@
   <aside class="wk-side">
     {% if home_html %}
     <article class="card wiki wk-homepage">{{ home_html }}
-      {% if is_admin %}<p class="muted small"><a href="{{ url_for('edit', title='Главная') }}">{{ icon('u-edit') }} Редактировать</a></p>{% endif %}</article>
+      {% if is_admin %}<p class="muted small"><a href="{{ url_for('edit', title='Главная') }}">{{ icon('u-edit') }} Изменить</a></p>{% endif %}</article>
     {% elif is_admin %}
     <div class="card wk-homecard">
       <h3>Главная страница</h3>

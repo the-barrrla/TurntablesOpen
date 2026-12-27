@@ -3,7 +3,7 @@
 {% set fh = fear_heroes(c.id) %}
 <form method="post" action="{{ url_for('fear_request', cid=c.id) }}" class="fear-ask" data-ask-for="fear" hidden>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label class="fear-f"><span>Что видят герои</span><textarea name="note" rows="2" maxlength="200" placeholder="Великан выходит из леса. В руке у него телега, вместе с лошадью."></textarea></label>
+  <label class="fear-f"><span>Что видят герои</span><textarea name="note" rows="2" maxlength="240" placeholder="Великан выходит из леса. В руке у него телега, вместе с лошадью."></textarea></label>
   <div class="fear-f"><span id="fear-dc-l">Сложность, игроки её не увидят</span>
     <div class="fear-dc"><input type="number" name="dc" min="1" max="40" value="13" inputmode="numeric" aria-labelledby="fear-dc-l">
       {% for n, v in fear_levels %}<button type="button" class="btn btn-ghost" data-fear-dc="{{ v }}" aria-pressed="{{ 'true' if v == 13 else 'false' }}"><span>{{ n }}</span> <b>{{ v }}</b></button>{% endfor %}</div></div>

@@ -11,7 +11,7 @@
     {% else %}
     <div class="aff-row2">
       <label class="aff-f"><span>Кому</span><select name="hero">{% for h in party %}<option value="{{ h.id }}"{{ ' selected' if h.id == chid }} data-set="{{ {'hero': 'Так увидит ' ~ h.name if h.owner_id else 'У этого героя нет игрока'}|tojson|forceescape }}">{{ h.name }}</option>{% endfor %}</select></label>
-      <label class="aff-f"><span>Откуда (для вас)</span><input name="src" maxlength="120" autocomplete="off" value="{{ src }}" placeholder="Идол из склепа"></label>
+      <label class="aff-f"><span>Откуда (для вас)</span><input name="src" maxlength="150" autocomplete="off" value="{{ src }}" placeholder="Идол из склепа"></label>
     </div>
     {% endif %}
     {% for k, _ in kinds %}
@@ -28,7 +28,7 @@
         {% endfor %}
       </div>
       {% if own[k] %}<p class="aff-note-s">Строки из вашей таблицы «{{ own[k] }}».</p>{% endif %}
-      <label class="aff-f"><span>{{ 'Своими словами' if k == 'forever' else 'Что увидит герой' }}</span><textarea name="words_{{ k }}" rows="2" maxlength="300" data-aff-val="words_{{ k }}" data-aff-mirror="words_{{ k }}"></textarea></label>
+      <label class="aff-f"><span>{{ 'Своими словами' if k == 'forever' else 'Что увидит герой' }}</span><textarea name="words_{{ k }}" rows="2" maxlength="360" data-aff-val="words_{{ k }}" data-aff-mirror="words_{{ k }}"></textarea></label>
     </div>
     {% endfor %}
     {% if not clock %}<p class="aff-note-s">Часы мира не заданы: срок считают только раунды боя, в остальное время снимете безумие сами.</p>{% endif %}

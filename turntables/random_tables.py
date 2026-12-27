@@ -81,7 +81,7 @@ def upgrade(db):
         db.execute("UPDATE random_tables SET chase = 1 WHERE src IN (?, ?)", CHASE_SRC)
 
 
-def _s(v, n=400):
+def _s(v, n=500):
     return " ".join(str(v or "").split())[:n]
 
 
@@ -162,11 +162,11 @@ def parse_paste(text, die):
             if m:
                 lo = num(m.group(1))
                 hi = num(m.group(2)) if m.group(2) else lo
-                out.append({"lo": min(lo, hi), "hi": max(lo, hi), "text": _s(m.group(3), 600), "act": None})
+                out.append({"lo": min(lo, hi), "hi": max(lo, hi), "text": _s(m.group(3), 750), "act": None})
             elif out:            # продолжение текста предыдущей строки
-                out[-1]["text"] = _s(out[-1]["text"] + " " + ln, 600)
+                out[-1]["text"] = _s(out[-1]["text"] + " " + ln, 750)
         return out[:MAX_ROWS]
-    return [{"lo": lo, "hi": hi, "text": _s(t, 600), "act": None} for (lo, hi), t in zip(spread(len(lines[:MAX_ROWS]), die), lines)]
+    return [{"lo": lo, "hi": hi, "text": _s(t, 750), "act": None} for (lo, hi), t in zip(spread(len(lines[:MAX_ROWS]), die), lines)]
 
 
 # ---------------- действия строк ----------------
@@ -182,12 +182,12 @@ def clean_act(act):
     if t == "loot":
         coins = [{"dice": _s(c.get("dice"), 16) or "1", "mul": _int(c.get("mul"), 1, 1, 10 ** 6), "k": c.get("k")}
                  for c in act.get("coins") or [] if isinstance(c, dict) and c.get("k") in COIN_NAMES][:5]
-        items = [_s(x, 80) for x in act.get("items") or [] if _s(x, 80)][:10]
+        items = [_s(x, 100) for x in act.get("items") or [] if _s(x, 100)][:10]
         return {"t": t, "coins": coins, "items": items} if coins or items else None
     if t == "cond":
         if act.get("cond") not in D.CONDITIONS_BY_ID:
             return None
-        out = {"t": t, "cond": act["cond"], "rounds": _int(act.get("rounds"), None, 1, 999), "mark": _s(act.get("mark"), 160)}
+        out = {"t": t, "cond": act["cond"], "rounds": _int(act.get("rounds"), None, 1, 999), "mark": _s(act.get("mark"), 200)}
         alt = [x for x in act.get("alt") or [] if x in D.CONDITIONS_BY_ID and x != act["cond"]][:4]
         if alt:             # другие состояния на выбор: «ослеплён (25%) или оглох (75%)»
             out["alt"] = list(dict.fromkeys(alt))
@@ -195,7 +195,7 @@ def clean_act(act):
             out["sp"] = _s(act["sp"], 40)
         return out
     if t == "mark":         # правила метки — см. turntables/marks.py (rf, spd) и random_tables_data._mark
-        out = {"t": t, "text": _s(act.get("text"), 160)}
+        out = {"t": t, "text": _s(act.get("text"), 200)}
         for k, n in (("rf", 160), ("spd", 8), ("sp", 40), ("note", 200)):
             if _s(act.get(k), n):
                 out[k] = _s(act[k], n)
@@ -205,8 +205,8 @@ def clean_act(act):
             out["nr"] = 1
         return out
     if t == "combat":
-        en = [{"name": _s(e.get("name"), 60), "count": _s(e.get("count"), 16) or "1"} for e in act.get("enemies") or []
-              if isinstance(e, dict) and _s(e.get("name"), 60)][:6]
+        en = [{"name": _s(e.get("name"), 75), "count": _s(e.get("count"), 16) or "1"} for e in act.get("enemies") or []
+              if isinstance(e, dict) and _s(e.get("name"), 75)][:6]
         return {"t": t, "enemies": en} if en else None
     if t == "action":
         return {"t": t, "ty": act.get("ty") if act.get("ty") in dict(ACT_TYPES) else "other"}
@@ -229,7 +229,7 @@ def clean_act(act):
     if t == "passive":
         return {"t": t}
     if t == "item":
-        return {"t": t, "name": _s(act.get("name"), 80)} if _s(act.get("name"), 80) else None
+        return {"t": t, "name": _s(act.get("name"), 100)} if _s(act.get("name"), 100) else None
     return None
 
 
@@ -273,7 +273,7 @@ def parse_act(kind, param):
     """Поле «действие» редактора: вид и текст параметра → действие. Примеры параметра:
     В добычу — «Зелье лечения, 2 Факел; 2к6×10 зм, 15 см»; Начать бой — «1к4+1 Волк, Капитан бандитов»;
     Эффект герою — текст метки (пусто — текст строки); Состояние и Форма действия — значение списка."""
-    param = _s(param, 300)
+    param = _s(param, 360)
     if kind == "loot":
         coins, items = [], []
         for part in re.split(r"[;,]", param):
@@ -449,7 +449,7 @@ def clean_rows(raw, die):
         if not isinstance(r, dict):
             continue
         lo, hi = _int(r.get("lo"), None, 1, die), _int(r.get("hi"), None, 1, die)
-        text = _s(r.get("text"), 600)
+        text = _s(r.get("text"), 750)
         if lo is None or not text:
             continue
         hi = lo if hi is None else hi
@@ -803,8 +803,8 @@ def install(a):
                 lines += notes or [f"{who}: {D.CONDITIONS_BY_ID[cond]['name'].lower()}."]
             if act["t"] == "mark" or act.get("mark"):     # у безумия — ещё и метка с текстом строки
                 second_eye = kw.get("sp") == "inj-eye" and any(m.get("sp") == "inj-eye" for m in st.get("marks") or [])
-                M.add(st, "other", _s(text, 160), src=f"table:{t['key']}", same=False, **kw)
-                lines.append(f"{who}: {_s(text, 160)}" + (f" ({mins_text(mins)})" if mins else ""))
+                M.add(st, "other", _s(text, 200), src=f"table:{t['key']}", same=False, **kw)
+                lines.append(f"{who}: {_s(text, 200)}" + (f" ({mins_text(mins)})" if mins else ""))
                 if second_eye:              # «Без второго глаза — ослеплён»
                     lines.append(f"{who}: нет и второго глаза — ослеплён.")
                     tracker.add_condition(st, ctx, "blinded", None, None, [])
@@ -845,14 +845,14 @@ def install(a):
             f = request.form
             die = _int(f.get("die"), 20)
             die = die if die in DICE else 20
-            name = _s(f.get("name"), 120)
+            name = _s(f.get("name"), 150)
             rows, chase = rows_from_form(f, die), f.get("chase") == "1"
             if not name:
                 flash("Назовите таблицу.", "error")
             elif not rows:
                 flash("Добавьте хотя бы одну строку с номером и текстом.", "error")
             else:
-                vals = (name, die, _s(f.get("cat"), 40), f.get("note", "").strip()[:1000], json.dumps(rows, ensure_ascii=False), int(chase), now())
+                vals = (name, die, _s(f.get("cat"), 50), f.get("note", "").strip()[:1200], json.dumps(rows, ensure_ascii=False), int(chase), now())
                 if tid:
                     db.execute("UPDATE random_tables SET name = ?, die = ?, cat = ?, note = ?, rows = ?, chase = ?, updated_at = ? WHERE id = ?", vals + (tid,))
                 else:
@@ -863,7 +863,7 @@ def install(a):
                     flash(p, "info")
                 flash(f"Таблица «{name}» сохранена.", "ok")
                 return redirect(url_for("rtable_view", cid=cid, tkey=str(tid)))
-            t = dict(t, name=name or t["name"], die=die, cat=_s(f.get("cat"), 40), note=f.get("note", ""), rows=rows, chase=chase)
+            t = dict(t, name=name or t["name"], die=die, cat=_s(f.get("cat"), 50), note=f.get("note", ""), rows=rows, chase=chase)
         rows = [dict(r, kind=(r["act"] or {}).get("t", ""), param=act_param(r["act"])) for r in t["rows"]]
         cats = sorted(set(RD.CATS) | {r["cat"] for r in db.execute("SELECT DISTINCT cat FROM random_tables") if r["cat"]})
         return render_template("rtable_edit.html", c=c, t=t, rows=rows, dice=DICE, kinds=ACT_KINDS, act_types=ACT_TYPES,

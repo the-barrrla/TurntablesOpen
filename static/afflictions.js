@@ -238,7 +238,7 @@
       if (!j.ok) { if (window.Toast) Toast.error(j.error || 'Не вышло.'); return; }
       if (!dlg) { dlg = document.createElement('dialog'); dlg.className = 'modal psn-dlg'; dlg.setAttribute('aria-labelledby', 'psn-dlg-t'); document.body.appendChild(dlg); }
       dlg.innerHTML = '<h2 id="psn-dlg-t">' + window.ic('u-poison') + '<span>' + esc(j.name) + '</span></h2><p class="psn-lead">' + esc(j.text) + '</p>' +
-        (j.targets.length || j.field ? '<form method="dialog">' + (j.field ? '<label class="psn-field"><span class="psn-q">' + esc(j.field) + '</span><input name="text" maxlength="200" autocomplete="off" required placeholder="' + esc(j.hold) + '"></label>'
+        (j.targets.length || j.field ? '<form method="dialog">' + (j.field ? '<label class="psn-field"><span class="psn-q">' + esc(j.field) + '</span><input name="text" maxlength="240" autocomplete="off" required placeholder="' + esc(j.hold) + '"></label>'
           : '<fieldset class="psn-pick"><legend class="psn-q">' + esc(j.ask || 'На что нанести?') + '</legend>' + j.targets.map(function (t, i) {
           return '<label class="plate"><input type="radio" name="target" value="' + t.id + '"' + (i ? '' : ' checked') + '><span><b>' + esc(t.name) + '</b>' + (t.sub ? '<small>' + esc(t.sub) + '</small>' : '') + '</span></label>';
         }).join('') + '</fieldset>') + '<p class="psn-note">' + (j.combat ? 'В бою это действие. ' : '') + esc(j.note || 'Флакон потратится.') + '</p>' +
@@ -274,5 +274,15 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-poison]');
     if (b) { e.preventDefault(); openCoat(b); }
+  });
+
+  /* по ссылкам со страницы «Всё своё» (turntables/own_all.py) окно открывается само: #aff=<вид окна «Недуги»>, #go=<кнопка>:<значение>[:вид] */
+  window.addEventListener('load', function () {
+    var h = decodeURIComponent(location.hash), m = /^#aff=([\w:-]+)$/.exec(h), g = /^#go=(trap-edit|scr-own|scr-own-id|bn-own):([\w-]*)(?::(trap|hazard))?$/.exec(h);
+    if (!m && !g) return;
+    history.replaceState(null, '', location.pathname + location.search);       // обновили страницу — окно само не выскакивает
+    if (m) { Aff.open(m[1]); return; }
+    var b = document.querySelector('[data-' + g[1] + '="' + g[2] + '"]' + (g[3] ? '[data-kind="' + g[3] + '"]' : ''));
+    if (b) b.click();
   });
 })();

@@ -25,7 +25,7 @@
 
     <div class="id-card">
       <div class="id-row id-main">
-        <label class="id-f grow">Название <input class="la-name" name="name" required maxlength="80" placeholder="Название предмета" autocomplete="off"></label>
+        <label class="id-f grow">Название <input class="la-name" name="name" required maxlength="100" placeholder="Название предмета" autocomplete="off"></label>
         <label class="id-f id-num">Количество <input name="qty" type="number" min="0" value="1" inputmode="numeric"></label>
         <label class="id-f id-num id-w" title="Вес одной штуки"{{ '' if inv.weight_show else ' hidden' }}>Вес, фнт. <input name="weight" inputmode="decimal" value="0"></label>
       </div>
@@ -45,10 +45,10 @@
     <fieldset class="id-card f-weapon">
       <legend>{{ icon('u-combat') }} Оружие</legend>
       <div class="id-row">
-        <label class="id-f small-f">Урон <input name="damage" placeholder="1к8"></label>
-        <label class="id-f grow">Вид урона <input name="dtype" list="dtypes" placeholder="рубящий" autocomplete="off"></label>
-        <label class="id-f small-f">Двумя руками <input name="versatile" placeholder="1к10"></label>
-        <label class="id-f small-f">Дистанция <input name="range" placeholder="80/320"></label>
+        <label class="id-f small-f">Урон <input name="damage" maxlength="20" placeholder="1к8"></label>
+        <label class="id-f grow">Вид урона <input name="dtype" maxlength="20" list="dtypes" placeholder="рубящий" autocomplete="off"></label>
+        <label class="id-f small-f">Двумя руками <input name="versatile" maxlength="20" placeholder="1к10"></label>
+        <label class="id-f small-f">Дистанция <input name="range" maxlength="20" placeholder="80/320"></label>
       </div>
       <div class="props">{% for k, n in item_props %}<label class="la-chip"><input type="checkbox" name="props" value="{{ k }}"><span>{{ n }}</span></label>{% endfor %}</div>
       <div class="id-row">
@@ -82,7 +82,7 @@
         <div class="id-row">
           <label class="id-f small-f">+ к атаке <input name="attack_bonus" type="number" inputmode="numeric" value="0"></label>
           <label class="id-f small-f">+ к урону <input name="damage_bonus" type="number" inputmode="numeric" value="0"></label>
-          <label class="id-f grow">Доп. урон <input name="extra_damage" placeholder="напр. 1к6 огнём"></label>
+          <label class="id-f grow">Доп. урон <input name="extra_damage" maxlength="50" placeholder="напр. 1к6 огнём"></label>
         </div>
         <div class="id-row">
           <label class="id-f small-f">+ к атаке заклинаниями <input name="spell_atk" type="number" min="0" max="5" inputmode="numeric" value="0"></label>
@@ -98,13 +98,13 @@
     <fieldset class="id-card f-use">
       <legend>{{ icon('u-potion') }} Использование</legend>
       <div class="id-row">
-        <label class="id-f grow">Эффект <input name="effect" maxlength="120" placeholder="напр. 2к4+2 лечения"></label>
+        <label class="id-f grow">Эффект <input name="effect" maxlength="150" placeholder="напр. 2к4+2 лечения"></label>
         <label class="id-f">Чем тратится <select name="use_action">{% for k, n in item_actions %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
       </div>
       <div class="id-row">
         <label class="id-f small-f" title="Сколько зарядов сейчас">Заряды <input name="charges" type="number" min="0" max="99" inputmode="numeric" value="0"></label>
         <label class="id-f small-f" title="Максимум зарядов (0, если их нет)">из <input name="charges_max" type="number" min="0" max="99" inputmode="numeric" value="0"></label>
-        <label class="id-f small-f">Восстановление <input name="recharge" placeholder="1к6+1"></label>
+        <label class="id-f small-f">Восстановление <input name="recharge" maxlength="20" placeholder="1к6+1"></label>
         <label class="id-f">Когда <select name="recharge_when">{% for k, n in recharge_when_names.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
         <label class="la-chip"><input type="checkbox" name="charge_risk" value="1"><span>риск разрушения</span></label>
       </div>
@@ -125,7 +125,7 @@
     </fieldset>
     {% endif %}
 
-    <textarea class="la-notes id-notes" name="notes" rows="2" maxlength="1000" placeholder="Описание или заметки (необязательно): светится в темноте, гравировка «Для М.»…" aria-label="Заметки"></textarea>
+    <textarea class="la-notes id-notes" name="notes" rows="2" maxlength="1200" placeholder="Описание или заметки (необязательно): светится в темноте, гравировка «Для М.»…" aria-label="Заметки"></textarea>
     {% if is_admin %}<label class="check id-all" hidden><input type="checkbox" name="for_all" value="1" checked> Название и описание из справочника менять у всех</label>{% endif %}
     <datalist id="dtypes">{% for t in damage_types %}<option value="{{ t }}">{% endfor %}</datalist>
     <div class="la-foot">

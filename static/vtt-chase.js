@@ -65,7 +65,7 @@
         if (sel.length < 2) h += '<p><b>Выделите на поле хотя бы две фишки</b> (рамкой или с Shift) и откройте окно снова.</p>';
         else h += '<ul class="vtt-list">' + sel.map(function (t) { return '<li><span class="nm"><b>' + esc(t.name) + '</b></span><label class="switch sw-line"><input type="checkbox" data-ch-q="' + t.id + '"' + (t.side === 'enemy' ? ' checked' : '') + '><span class="slider"></span> убегает</label></li>'; }).join('') + '</ul>' +
           '<div class="row">' + terr('city') + '<label>Фора беглецов, фт. <input type="number" min="5" max="2000" step="5" value="60" data-ch-gap style="width:6em"></label></div>' +
-          '<p class="vtt-chown"><a href="/campaign/' + window.LIVE.cid + '/tables/new?chase=1">+ Своя таблица осложнений</a></p>';
+          '<p class="vtt-chown"><a href="/campaign/' + window.LIVE.cid + '/tables/new?chase=1">' + ic('u-plus') + ' Своя таблица осложнений</a></p>';
         h += '<form method="dialog" class="row">' + (sel.length >= 2 ? '<button type="button" class="btn" data-ch="start">Начать погоню</button>' : '') + '<button class="btn btn-ghost">Закрыть</button></form>';
         dlg.innerHTML = h; return;
       }

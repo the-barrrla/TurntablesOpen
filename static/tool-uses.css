@@ -19,6 +19,7 @@ dialog.tlu-dlg { width: min(720px, calc(100vw - 20px)); }
 .tlu-sub, .tlu-who { margin: .15em 0 0; color: var(--muted); font: var(--fs-sm) var(--font-ui); }
 .tlu-who { margin-bottom: var(--sp-3); }
 .tlu-who b { color: var(--text); }
+.tlu-desc { margin: 0 0 var(--sp-2); }
 .tlu-nobag { color: var(--red); }
 .tlu-x { align-self: flex-start; }
 .tlu-h { margin: var(--sp-5) 0 var(--sp-2); font-size: var(--fs-md); }

@@ -50,6 +50,7 @@ STATES = {"open": "открыта", "closed": "закрыта", "locked": "за�
 WALL_COLS = ("id", "map_id", "x1", "y1", "x2", "y2", "kind", "flags", "cover", "door", "dc_pick", "dc_break", "side", "obj_id", "src", "rev",
              "dc_find", "hp", "hp_max", "ac", "tough")          # tough — прочность (turntables/breakables.py)
 MAX_WALLS, MAX_ADD, MAX_UVTT = 6000, 800, 80 * 1024 * 1024
+WALL_BUDGET = 2000         # столько преград поле держит без оговорок: больше — предупреждение Мастеру
 UVTT_EXT = ("dd2vtt", "uvtt", "df2vtt")
 
 
@@ -511,15 +512,15 @@ def install(a, K):
 
     # ---------------- Universal VTT ----------------
     def import_uvtt(cid, title, raw, filename):
-        """Создаёт поле из файла Universal VTT. Возвращает (номер поля, сводка) или (None, текст ошибки)."""
+        """Создаёт поле из файла Universal VTT. Возвращает (номер поля, сводка, есть ли в сводке оговорки) или (None, текст ошибки, False)."""
         if len(raw) > MAX_UVTT:
-            return None, "Файл больше 80 МБ."
+            return None, "Файл больше 80 МБ.", False
         d, err = parse_uvtt(raw)
         if err:
-            return None, err
+            return None, err, False
         err = K.check_image(d["image"])
         if err:
-            return None, "Картинка в файле повреждена." if "прочитать" in err else err
+            return None, "Картинка в файле повреждена." if "прочитать" in err else err, False
         db = get_db()
         mid = K.save_field(cid, title, d["image"], image_ext(d["image"]), filename="", aligned=True, grid_px=d["ppg"])
         m = db.execute("SELECT * FROM campaign_maps WHERE id = ?", (mid,)).fetchone()
@@ -529,7 +530,7 @@ def install(a, K):
         st = jload(m["settings"])
         st["uvtt"] = {"ambient": d["ambient"], "baked": d["baked"]}
         db.execute("UPDATE campaign_maps SET grid_px = ?, settings = ? WHERE id = ?", (k, json.dumps(st, ensure_ascii=False), mid))
-        K.import_lights(mid, [dict(p, x=round(p["x"] * k, 1), y=round(p["y"] * k, 1)) for p in d["lights"]], d["ambient"])
+        warn = K.import_lights(mid, [dict(p, x=round(p["x"] * k, 1), y=round(p["y"] * k, 1)) for p in d["lights"]], d["ambient"])
         n = {"walls": 0, "doors": 0}
         for key, src in (("walls", "uvtt"), ("objects", "uvtt-obj")):
             for s in d[key][:MAX_WALLS]:
@@ -543,8 +544,14 @@ def install(a, K):
                 insert(mid, v, "door", door="closed" if s[4] else "open", src="uvtt")
                 n["doors"] += 1
         cols, rows = round(m["w"] / k), round(m["h"] / k)
-        return mid, (f"Universal VTT: стен {n['walls']}, дверей {n['doors']}, источников света {len(d['lights'])}, "
-                     f"клетка {k:g} px, поле {cols} × {rows} клеток. Туман по зрению. Проверьте двери (тайные отметьте вручную) и радиусы света.")
+        took, total = n["walls"] + n["doors"], len(d["walls"]) + len(d["objects"]) + len(d["doors"])
+        if took >= MAX_WALLS and total > took:          # молча отбрасывать нельзя: без части стен герои увидят лишнее
+            warn.insert(0, f"Стен и дверей в файле {total} — взяты первые {MAX_WALLS}: больше поле не держит.")
+        elif took > WALL_BUDGET:
+            warn.insert(0, f"Стен и дверей больше {WALL_BUDGET} ({took}): зрение будет считаться заметно дольше.")
+        return mid, (f"Universal VTT: стен {n['walls']}, дверей {n['doors']}, источников света {min(len(d['lights']), K.max_lights)}, "
+                     f"клетка {k:g} px, поле {cols} × {rows} клеток. Туман по зрению. Проверьте двери (тайные отметьте вручную) и радиусы света."
+                     + "".join(" " + w for w in warn)), bool(warn)
 
     K.import_uvtt = import_uvtt
 

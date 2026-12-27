@@ -36,7 +36,7 @@
           '<button type="button" class="btn btn-ghost" data-k="p' + i + '" data-tavern-n="' + i + '" data-d="1">Взять</button>') : '<span></span>') + '</li>';
     }).join('') + '</ul>';
     html += '<div class="fd-foot"><span class="fd-today">' + (h && data.norm ? 'Сегодня: <b>' + h.ate + (s.pts ? ' + ' + s.pts : '') + '</b> из ' + data.norm : '') + '</span><span class="fdt-acts">' +
-      (data.edit ? '<a class="btn btn-ghost" href="' + esc(data.edit) + '">Править меню</a>' : '') +
+      (data.edit ? '<a class="btn btn-ghost" href="' + esc(data.edit) + '">Изменить меню</a>' : '') +
       (h && data.guests > 1 ? '<button type="button" class="btn btn-ghost" data-tavern-order="treat"' + (s.n ? '' : ' disabled') + '>Угостить отряд' + (s.n && s.cp ? ' · ' + money(s.cp * data.guests) : '') + '</button>' : '') +
       (h ? '<button type="button" class="btn" data-tavern-order=""' + (s.n && s.cp <= h.cp ? '' : ' disabled') + '>' + (s.n && s.cp > h.cp ? 'Не хватает ' + money(s.cp - h.cp) : 'Заказать' + (s.n ? ' · ' + money(s.cp) : '')) + '</button>' : '') + '</span></div>';
     box.innerHTML = html; box.querySelector('ul').scrollTop = top;

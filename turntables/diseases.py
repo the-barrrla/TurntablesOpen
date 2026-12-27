@@ -274,7 +274,7 @@ def install(a):
         chosen = [ch for ch in heroes(cid) if str(ch["id"]) in f.getlist("hero")]
         if not chosen:
             return fail("Отметьте, кому грозит.")
-        how, src, n = f.get("how"), words(f.get("src"), 120), to_int(f.get("n"))
+        how, src, n = f.get("how"), words(f.get("src"), 150), to_int(f.get("n"))
         if how == "now" and bad_term(p, n):
             return fail(bad_term(p, n))
         for hid, _, h in a.gm_hint_rows(cid, "ill-hit"):                 # подсказка об укусе сделала своё дело
@@ -361,7 +361,7 @@ def install(a):
         die, n = drop_die(picked), to_int(f.get("n"))
         if die and (n is None or not 0 < n <= 200):
             return fail(f"Впишите, на сколько меньше максимум хитов: {die}.")
-        surface(x, ch, picked, n, words(f.get("feel"), 400), "all" if f.get("vis") == "all" else "hero", a.Snapshot())
+        surface(x, ch, picked, n, words(f.get("feel"), 500), "all" if f.get("vis") == "all" else "hero", a.Snapshot())
         return done(cid, "now", "Симптомы показаны")
 
     def drop_die(fx):

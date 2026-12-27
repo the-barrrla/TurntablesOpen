@@ -159,7 +159,7 @@ def install(a):
         else:
             row = npc_row(s)
             if row is not None and (real or "portrait" in json.loads(row["revealed"] or "[]")):
-                src = row["portrait"]
+                src, mask = row["portrait"], max(row["portrait_mask"], 0)
         return {"src": url_for("portrait_file", name=src) if src else "", "mask": mask}
 
     # ------------------------------------------------------------------ что видит смотрящий
@@ -259,7 +259,7 @@ def install(a):
                 raise R.Stop(f"{row['name']}: уже за столом.")
             add_seat(t, t="npc", name=row["name"], **{**base, "ref": nid})
             return
-        name = shop.words(f.get("name"), 40)
+        name = shop.words(f.get("name"), 50)
         if not name:
             raise R.Stop("Выберите соперника или впишите имя.")
         add_seat(t, t="npc", name=name, **base)
@@ -271,7 +271,7 @@ def install(a):
             raise R.Stop("Числа меняют между партиями.")
         if f.get("temper") not in R.TEMPERS:
             abort(400)
-        s.update(temper=f["temper"], tell=shop.words(f.get("tell"), 80), cash=cp_in(f.get("cash"), "В кармане"),
+        s.update(temper=f["temper"], tell=shop.words(f.get("tell"), 100), cash=cp_in(f.get("cash"), "В кармане"),
                  mods={key: whole(f.get(key), *((1, 40) if key == "pas" else (-10, 30)), n) for key, n in R.MODS})
 
     def unseat(t, s):
@@ -352,9 +352,7 @@ def install(a):
                 abort(403)
             if s.get("gone"):
                 raise R.Stop("Вы уже встали из-за стола.")
-            if do == "rise":
-                unseat(t, s)
-            elif do == "back":
+            if do == "back":
                 if t["phase"] != "lobby" or not R.GAMES[t["game"]].get("back"):
                     raise R.Stop("Место меняют между партиями.")
                 on = f.get("on") or ""
@@ -367,7 +365,9 @@ def install(a):
             else:
                 purse = Purse(cid, t)
                 with R.use(purse):
-                    if do == "act":
+                    if do == "rise":                     # ждали именно его — партия идёт дальше: покеру на костях для этого нужны кошельки
+                        unseat(t, s)
+                    elif do == "act":
                         fresh(t, f, f.get("a"))
                         R.act(t, s["k"], f.get("a"), f, purse, gm)
                     elif do == "accuse":

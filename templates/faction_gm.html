@@ -80,7 +80,7 @@
           {% for m in members %}
           <li data-member="{{ m.id }}">{{ avatar(m.ch, 'fcn-ava') if m.kind == 'pc' else npc_avatar(m.npc, 'fcn-ava') }}
             <div class="fcn-what"><a href="{{ m.url }}">{{ m.name }}</a><small>{{ 'Герой' if m.kind == 'pc' else 'НПС' }}{% if not m.listed %}, скрыт от игроков{% endif %}{% if m.cover %}, для вида{% endif %}</small></div>
-            <div class="fcn-f fcn-rank"><label for="fcn-r{{ m.id }}">Звание</label><input id="fcn-r{{ m.id }}" data-fcn-rank value="{{ m.rank }}" maxlength="60" data-suggest="rank" data-suggest-list="fcn-lists" autocomplete="off"></div>
+            <div class="fcn-f fcn-rank"><label for="fcn-r{{ m.id }}">Звание</label><input id="fcn-r{{ m.id }}" data-fcn-rank value="{{ m.rank }}" maxlength="75" data-suggest="rank" data-suggest-list="fcn-lists" autocomplete="off"></div>
             <div class="fcn-log-acts">
               {% if m.id in promote %}<button type="button" class="icon-btn" data-fcn-fill="fcn-rank" data-url="{{ f.edit }}" data-title="{{ m.name }}: новое звание" data-fields='{{ promote[m.id]|tojson }}' data-tip="Новое звание" aria-label="{{ m.name }}: новое звание">{{ icon('u-crown') }}</button>{% endif %}
               <button type="button" class="icon-btn" data-fcn-flip="shown" aria-pressed="{{ 'true' if m.shown else 'false' }}" data-tip="{{ 'Игроки знают|нажмите, чтобы скрыть' if m.shown else ('Знаете вы и игрок героя' if m.kind == 'pc' else 'Знаете только вы') ~ '|нажмите, чтобы открыть' }}" aria-label="Игроки знают, что {{ m.name }} здесь">{{ icon('u-eye' if m.shown else 'u-lock') }}</button>
@@ -93,7 +93,7 @@
         {% if npcs or free %}
         <form class="fcn-add" data-fcn-form data-url="{{ f.edit }}" autocomplete="off"><input type="hidden" name="action" value="member">
           <div class="fcn-f"><label for="fcn-m">Кого добавить</label><select id="fcn-m" name="who"><option value="">Выберите</option>{% if free %}<optgroup label="Герои">{% for h in free %}<option value="pc:{{ h.id }}">{{ h.name }}</option>{% endfor %}</optgroup>{% endif %}{% if npcs %}<optgroup label="НПС">{% for n in npcs %}<option value="npc:{{ n.id }}">{{ n.name }}</option>{% endfor %}</optgroup>{% endif %}</select></div>
-          <div class="fcn-f"><label for="fcn-mr">Звание</label><input id="fcn-mr" name="rank" maxlength="60" data-suggest="rank" data-suggest-list="fcn-lists"></div>
+          <div class="fcn-f"><label for="fcn-mr">Звание</label><input id="fcn-mr" name="rank" maxlength="75" data-suggest="rank" data-suggest-list="fcn-lists"></div>
           <div class="fcn-add-end"><label class="switch"><input type="checkbox" name="shown" value="1" checked><span class="slider"></span> Игроки знают</label><button class="btn btn-ghost">{{ icon('u-plus') }} Добавить</button></div>
           <p class="fcn-err" role="alert"></p>
         </form>
@@ -112,7 +112,7 @@
     <h2 class="stage-h">Что доступно на ступенях</h2>
     <form class="fcn-perks" data-fcn-form data-url="{{ f.edit }}" autocomplete="off"><input type="hidden" name="action" value="perks">
       {% for t in range(3, -4, -1) %}
-      <div class="fcn-perk{{ ' on' if t in on }}"><label for="fcn-t{{ t }}">{{ F.word(t, tiers[t]) }}<small>{{ ranges[t] }}</small></label><textarea id="fcn-t{{ t }}" name="t{{ t }}" rows="1" maxlength="300" placeholder="{{ {3: 'Дают патруль в помощь', 0: 'Обычные цены', -3: 'Нападают без разговоров'}.get(t, '') }}">{{ perks.get(t, '') }}</textarea></div>
+      <div class="fcn-perk{{ ' on' if t in on }}"><label for="fcn-t{{ t }}">{{ F.word(t, tiers[t]) }}<small>{{ ranges[t] }}</small></label><textarea id="fcn-t{{ t }}" name="t{{ t }}" rows="1" maxlength="360" placeholder="{{ {3: 'Дают патруль в помощь', 0: 'Обычные цены', -3: 'Нападают без разговоров'}.get(t, '') }}">{{ perks.get(t, '') }}</textarea></div>
       {% endfor %}
       <div class="fcn-foot"><small>Игроки видят строку, когда отряд дошёл до ступени. От «Нейтрально» и выше она действует и на лучших ступенях, ниже — и на худших.</small><button class="btn btn-ghost">Сохранить</button></div>
       <p class="fcn-err" role="alert"></p>
@@ -124,14 +124,14 @@
   <form data-fcn-form data-url="{{ f.edit }}" autocomplete="off"><input type="hidden" name="action" value="set">
     <h2 id="fcn-card-t">Карточка фракции</h2>
     <div class="fcn-two">
-      <div class="fcn-f fcn-all"><label for="fcs-n">Название</label><input id="fcs-n" name="name" value="{{ row.name }}" maxlength="80" required></div>
-      <div class="fcn-f fcn-all"><label for="fcs-m">Девиз</label><input id="fcs-m" name="motto" value="{{ row.motto }}" maxlength="160"></div>
-      <div class="fcn-f fcn-all"><label for="fcs-g">Чего хочет</label><textarea id="fcs-g" name="goal" rows="2" maxlength="600">{{ row.goal }}</textarea></div>
-      <div class="fcn-f"><label for="fcs-s">Штаб</label><input id="fcs-s" name="seat" value="{{ row.seat }}" maxlength="120" placeholder="Место на карте или своими словами" data-suggest="place" data-suggest-list="fcn-lists"></div>
-      <div class="fcn-f"><label for="fcs-a">Статья вики</label><input id="fcs-a" name="article" value="{{ row.article }}" maxlength="200" data-suggest="article" data-suggest-list="fcn-lists"></div>
-      <div class="fcn-f fcn-all"><label for="fcs-r">Звания через запятую, от младшего</label><input id="fcs-r" name="ranks" value="{{ ranks|join(', ') }}" maxlength="600"></div>
-      <div class="fcn-f fcn-all"><label for="fcs-x">Заметки, видите только вы</label><textarea id="fcs-x" name="notes" rows="3" maxlength="4000">{{ row.notes }}</textarea></div>
-      <div class="fcn-f"><label for="fcs-k">Ложное имя</label><input id="fcs-k" name="mask_name" value="{{ row.mask_name }}" maxlength="80" placeholder="Нет"></div>
+      <div class="fcn-f fcn-all"><label for="fcs-n">Название</label><input id="fcs-n" name="name" value="{{ row.name }}" maxlength="100" required></div>
+      <div class="fcn-f fcn-all"><label for="fcs-m">Девиз</label><input id="fcs-m" name="motto" value="{{ row.motto }}" maxlength="200"></div>
+      <div class="fcn-f fcn-all"><label for="fcs-g">Чего хочет</label><textarea id="fcs-g" name="goal" rows="2" maxlength="750">{{ row.goal }}</textarea></div>
+      <div class="fcn-f"><label for="fcs-s">Штаб</label><input id="fcs-s" name="seat" value="{{ row.seat }}" maxlength="150" placeholder="Место на карте или своими словами" data-suggest="place" data-suggest-list="fcn-lists"></div>
+      <div class="fcn-f"><label for="fcs-a">Статья вики</label><input id="fcs-a" name="article" value="{{ row.article }}" maxlength="240" data-suggest="article" data-suggest-list="fcn-lists"></div>
+      <div class="fcn-f fcn-all"><label for="fcs-r">Звания через запятую, от младшего</label><input id="fcs-r" name="ranks" value="{{ ranks|join(', ') }}" maxlength="750" data-max-items="20" data-max-item="75"></div>
+      <div class="fcn-f fcn-all"><label for="fcs-x">Заметки, видите только вы</label><textarea id="fcs-x" name="notes" rows="3" maxlength="5000">{{ row.notes }}</textarea></div>
+      <div class="fcn-f"><label for="fcs-k">Ложное имя</label><input id="fcs-k" name="mask_name" value="{{ row.mask_name }}" maxlength="100" placeholder="Нет"></div>
       <div class="fcn-f"><span class="fcn-lab">Ложный герб</span><button type="button" class="btn btn-ghost fcn-mask-btn" data-fcn-crest="mask" data-spec="{{ spec.mask_crest }}"{{ ' disabled' if not row.mask_name }}>{% if row.mask_name %}{{ F.crest(mask_url) }} Изменить{% else %}Сначала сохраните имя{% endif %}</button></div>
       <div class="fcn-f fcn-all"><span class="fcn-lab">Отряд знает</span><div class="fcn-checks">{% for k, n in parts %}<label class="check"><input type="checkbox" name="open_{{ k }}" value="1"{{ ' checked' if k in opened }}> {{ n }}</label>{% endfor %}</div></div>
     </div>
@@ -164,8 +164,8 @@
   <form data-fcn-form data-url="{{ f.edit }}" autocomplete="off"><input type="hidden" name="action" value="promote"><input type="hidden" name="member">
     <h2 id="fcn-rank-t" data-fcn-title>Новое звание</h2>
     <div class="fcn-two">
-      <div class="fcn-f fcn-all"><label for="fcr-r">Звание</label><input id="fcr-r" name="rank" maxlength="60" required data-suggest="rank" data-suggest-list="fcn-lists" data-gives='{{ rank_gives|tojson }}'></div>
-      <div class="fcn-f fcn-all"><label for="fcr-g">Что оно даёт, увидит игрок героя</label><textarea id="fcr-g" name="gives" rows="2" maxlength="200" placeholder="Может послать патруль по следу"></textarea></div>
+      <div class="fcn-f fcn-all"><label for="fcr-r">Звание</label><input id="fcr-r" name="rank" maxlength="75" required data-suggest="rank" data-suggest-list="fcn-lists" data-gives='{{ rank_gives|tojson }}'></div>
+      <div class="fcn-f fcn-all"><label for="fcr-g">Что оно даёт, увидит игрок героя</label><textarea id="fcr-g" name="gives" rows="2" maxlength="240" placeholder="Может послать патруль по следу"></textarea></div>
       <label class="switch fcn-all"><input type="checkbox" name="tv" value="1"><span class="slider"></span> Сцена на телевизоре</label>
       <small class="fcn-all" data-fcn-secret>Отряд не знает, что герой в этой фракции. Плашка придёт только его игроку.</small>
     </div>

@@ -50,7 +50,7 @@ def install(a):
     def hero(cid, chid):
         return next((ch for ch in heroes(cid) if ch["id"] == to_int(chid)), None)
 
-    def words(text, n=300):
+    def words(text, n=360):
         return " ".join((text or "").split())[:n]
 
     a.aff_heroes, a.aff_hero, a.aff_words = heroes, hero, words
@@ -310,7 +310,7 @@ def install(a):
         dc = to_int(f.get("dc"))
         if not chosen:
             return fail("Отметьте, кому прислать окно.")
-        rid = ask(cid, save_people(cid, ab, chosen), ab, dc if dc and 1 <= dc <= 40 else None, {"act": "blank"}, note=words(f.get("note"), 200))
+        rid = ask(cid, save_people(cid, ab, chosen), ab, dc if dc and 1 <= dc <= 40 else None, {"act": "blank"}, note=words(f.get("note"), 240))
         return done(cid, f"save:{rid}")
 
     @app.route("/campaign/<int:cid>/afflictions/save/<int:rid>", methods=["POST"])

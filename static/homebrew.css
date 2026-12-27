@@ -278,6 +278,7 @@
 /* ---------- список справочника ---------- */
 .ref-h1row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; margin: 0 0 var(--sp-3); }
 .ref-h1row h1 { margin: 0; }
+.ref-own { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .hb-mark { display: inline-block; margin-left: .35em; padding: 0 .45em; border-radius: var(--r-chip); font: 600 var(--fs-2xs)/1.5 var(--font-ui); letter-spacing: .03em;
   vertical-align: .15em; border: var(--border-w) solid var(--hairline); color: var(--muted); white-space: nowrap; }
 .hb-mark-own { color: var(--text); border-color: color-mix(in srgb, var(--secret) 50%, var(--hairline)); background: color-mix(in srgb, var(--secret) 10%, transparent); }

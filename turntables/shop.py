@@ -120,7 +120,7 @@ def dumps(d):
     return json.dumps(d, ensure_ascii=False)
 
 
-def words(v, n=80):
+def words(v, n=100):
     return " ".join(str(v or "").split())[:n]
 
 
@@ -288,7 +288,7 @@ def install(a):
             own["kind"] = own["kind"] or "gear"
             name, kind, _, weight, data = inventory.clean_item(own)
         if (f.get("notes") or "").strip():
-            data["notes"] = f["notes"].strip()[:1000]
+            data["notes"] = f["notes"].strip()[:1200]
         if f.get("magic"):
             data["magic"] = True
         if loot_cards.clean_rarity(f.get("rarity")):
@@ -332,7 +332,7 @@ def install(a):
         return out
 
     def new_shop(cid, title):
-        return get_db().execute("INSERT INTO shops (campaign_id, title, created_at) VALUES (?, ?, ?)", (cid, words(title, 120) or "Лавка", a.now())).lastrowid
+        return get_db().execute("INSERT INTO shops (campaign_id, title, created_at) VALUES (?, ?, ?)", (cid, words(title, 150) or "Лавка", a.now())).lastrowid
 
     # ------------------------------------------------------------------ герои
     def heroes_of(cid):
@@ -506,7 +506,7 @@ def install(a):
         if act in ("price", "left", "del") and good is None:
             raise Stop("Этого товара на прилавке уже нет.")
         if act == "title":
-            db.execute("UPDATE shops SET title = ? WHERE id = ?", (words(f.get("title"), 120) or shop["title"], sid))
+            db.execute("UPDATE shops SET title = ? WHERE id = ?", (words(f.get("title"), 150) or shop["title"], sid))
         elif act == "markup":
             v = f.get("v", type=int)
             if v is None or not MARKUP[0] <= v <= MARKUP[1]:

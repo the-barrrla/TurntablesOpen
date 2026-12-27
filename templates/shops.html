@@ -24,7 +24,7 @@
       <h2 class="stage-h">Новая лавка</h2>
       <form method="post" class="shp-new">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="shp-f shp-wide"><label for="shn-t">Название</label><input id="shn-t" name="title" maxlength="120" placeholder="Лавка старой Гретты" autocomplete="off"></div>
+        <div class="shp-f shp-wide"><label for="shn-t">Название</label><input id="shn-t" name="title" maxlength="150" placeholder="Лавка старой Гретты" autocomplete="off"></div>
         <div class="shp-f"><label for="shn-k">Товары</label><select id="shn-k" name="kind"><option value="">Соберу сам</option>{% for k, n, _ in stocks %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
         <div class="shp-f"><label for="shn-s">Размер</label><select id="shn-s" name="size">{% for k, n, _, t in sizes %}<option value="{{ k }}"{{ ' selected' if k == 'shop' }}>{{ n }}, {{ t }}</option>{% endfor %}</select></div>
         <button class="btn">Создать</button>

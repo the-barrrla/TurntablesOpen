@@ -137,7 +137,7 @@
       document.querySelectorAll('[data-brief]').forEach(function (el) { if (el.dataset.brief === j.key) el.textContent = j.text; });
       document.querySelectorAll('.brf-pen').forEach(function (el) {
         if (el.dataset.briefEdit !== j.key) return;
-        el.classList.toggle('is-changed', j.changed); el.dataset.tip = j.changed ? 'Изменено Мастером|в окне можно сбросить' : 'Править текст|изменится на всём сайте';
+        el.classList.toggle('is-changed', j.changed); el.dataset.tip = j.changed ? 'Изменено Мастером|в окне можно сбросить' : 'Изменить текст|изменится на всём сайте';
       });
       say('ok', 'Сохранено на всём сайте');
     }).catch(fail).then(function () { b.disabled = false; });

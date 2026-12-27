@@ -52,7 +52,7 @@
     <h3>{{ 'Хозяйка' if res.owner.sex == 'f' else 'Хозяин' }}</h3>
     <div class="gn-fields">
       <label class="gn-f gn-f-wide"><span>Имя</span>
-        <input type="text" name="owner_name" value="{{ res.owner.name }}" maxlength="80" class="gn-wide gn-text"></label>
+        <input type="text" name="owner_name" value="{{ res.owner.name }}" maxlength="100" class="gn-wide gn-text"></label>
       <label class="gn-f"><span>Раса</span>
         <select name="owner_race">{% for k, name in races %}<option value="{{ k }}"{{ ' selected' if k == res.owner.race }}>{{ name }}</option>{% endfor %}</select>
         <small class="muted">к20: {{ res.rolls.race[0] }} · {{ who(res.rolls.race[1]) }}</small></label>
@@ -60,7 +60,7 @@
         <select name="owner_sex"><option value="m"{{ ' selected' if res.owner.sex == 'm' }}>хозяин</option><option value="f"{{ ' selected' if res.owner.sex == 'f' }}>хозяйка</option></select></label>
     </div>
     <label class="gn-f"><span>Черта</span>
-      <textarea name="owner_trait" rows="2" maxlength="300" class="gn-area">{{ res.owner.trait }}</textarea>
+      <textarea name="owner_trait" rows="2" maxlength="360" class="gn-area">{{ res.owner.trait }}</textarea>
       <small class="muted">к20: {{ res.rolls.trait[0] }} · {{ who(res.rolls.trait[1]) }}</small></label>
 
     <h3>Что подают <small class="muted">— {{ level_name|lower }}: {{ level_text }}</small></h3>
@@ -71,7 +71,7 @@
       <li class="gn-row gn-row-menu">
         <input type="hidden" name="mrow" value="{{ loop.index0 }}">
         <label class="gn-row-name"><span class="sr-only">Что подают</span>
-          <textarea name="m{{ loop.index0 }}_name" rows="1" maxlength="120" class="gn-area">{{ what }}</textarea></label>
+          <textarea name="m{{ loop.index0 }}_name" rows="1" maxlength="150" class="gn-area">{{ what }}</textarea></label>
         <label class="gn-row-price"><span class="sr-only">Цена</span>
           <input type="text" name="m{{ loop.index0 }}_price" value="{{ price }}" maxlength="40"></label>
       </li>
@@ -82,12 +82,12 @@
     <p class="muted small">к20: {% for v, mine in res.hall_rolls %}{{ v }} ({{ who(mine) }}){{ ', ' if not loop.last }}{% endfor %}. Чтобы убрать посетителя, сотрите строку.</p>
     {% for h in res.hall %}
     <label class="gn-f"><span class="sr-only">Посетитель {{ loop.index }}</span>
-      <textarea name="hall{{ loop.index0 }}" rows="2" maxlength="300" class="gn-area">{{ h }}</textarea></label>
+      <textarea name="hall{{ loop.index0 }}" rows="2" maxlength="360" class="gn-area">{{ h }}</textarea></label>
     {% endfor %}
 
     <h3>Слух или зацепка</h3>
     <label class="gn-f"><span class="sr-only">Слух</span>
-      <textarea name="rumor" rows="2" maxlength="400" class="gn-area">{{ res.rumor }}</textarea>
+      <textarea name="rumor" rows="2" maxlength="500" class="gn-area">{{ res.rumor }}</textarea>
       <small class="muted">к20: {{ res.rolls.rumor[0] }} · {{ who(res.rolls.rumor[1]) }}</small></label>
 
     <div class="gn-checks">

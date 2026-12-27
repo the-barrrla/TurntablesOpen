@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="{{ asset('fx-cards.css') }}">
   <link rel="stylesheet" href="{{ asset('motion.css') }}">
   <link rel="stylesheet" href="{{ asset('forms.css') }}">
+  <link rel="stylesheet" href="{{ asset('limits.css') }}">
   <link rel="stylesheet" href="{{ asset('plates.css') }}">
   <link rel="stylesheet" href="{{ asset('multiclass.css') }}">
   <link rel="stylesheet" href="{{ asset('feedback.css') }}">
@@ -158,7 +159,7 @@
     {% if is_admin %}<a href="{{ url_for('npc_list') }}" class="{{ 'active' if request.endpoint in ('npc_list', 'npc_view', 'npc_edit') }}"{% if request.endpoint in ('npc_list', 'npc_view', 'npc_edit') %} aria-current="page"{% endif %}>НПС</a>{% endif %}
     {% if is_admin %}<a href="{{ url_for('bestiary_list') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('bestiary') }}"{% if request.endpoint and request.endpoint.startswith('bestiary') %} aria-current="page"{% endif %}>Бестиарий</a>{% endif %}
     <a href="{{ url_for('wiki_home') }}" class="{{ 'active' if request.endpoint in ('wiki_home', 'article', 'article_list', 'edit', 'history', 'revision', 'wanted', 'images') }}"{% if request.endpoint in ('wiki_home', 'article', 'article_list', 'edit', 'history', 'revision', 'wanted', 'images') %} aria-current="page"{% endif %}>Вики</a>
-    <a href="{{ url_for('ref_home') }}" class="{{ 'active' if request.endpoint in ('ref_home', 'ref_section') }}"{% if request.endpoint in ('ref_home', 'ref_section') %} aria-current="page"{% endif %}>Справочник</a>
+    <a href="{{ url_for('ref_home') }}" class="{{ 'active' if request.endpoint in ('ref_home', 'ref_section', 'ref_own', 'forge_home', 'hb_new', 'hb_edit') }}"{% if request.endpoint in ('ref_home', 'ref_section', 'ref_own', 'forge_home', 'hb_new', 'hb_edit') %} aria-current="page"{% endif %}>Справочник</a>
     <a href="{{ url_for('models3d_gallery') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('models3d') }}"{% if request.endpoint and request.endpoint.startswith('models3d') %} aria-current="page"{% endif %}>3D</a>
     {# не поместившиеся пункты (широкий шрифт, крупный текст) переносит сюда static/topnav.js #}
     <details class="menu nav-more" hidden><summary>Ещё</summary><div class="dropdown nav-more-list"></div></details>
@@ -211,7 +212,7 @@
       <a href="{{ url_for('ref_home') }}">{{ icon('u-book') }} Справочник</a>
       <a href="{{ url_for('bestiary_list') }}">{{ icon('u-skull') }} Бестиарий</a>
       <a href="{{ url_for('spell_numbers_list') }}">{{ icon('u-dice') }} Числа заклинаний</a>
-      <a href="{{ url_for('own_spells_list') }}">{{ icon('u-magic') }} Мои заклинания</a>
+      <a href="{{ url_for('own_spells_list') }}">{{ icon('u-magic') }} Свои заклинания</a>
       <a href="{{ url_for('rtables_home') }}">{{ icon('u-dice') }} Таблицы случайностей</a>
       <a href="{{ url_for('models3d_gallery') }}">{{ icon('u-gem') }} 3D-галерея</a>
       <a href="{{ url_for('music_page') }}">{{ icon('u-bell') }} Музыка</a>
@@ -219,7 +220,7 @@
   </details>
   {% else %}{# у игрока: справочник (в меню под именем его больше нет) и 3D #}
   <details class="menu tb-more">
-    <summary class="{{ 'active' if request.endpoint in ('ref_home', 'ref_section') or (request.endpoint and request.endpoint.startswith('models3d')) }}">{{ icon('u-grid') }}<span>Ещё</span></summary>
+    <summary class="{{ 'active' if request.endpoint in ('ref_home', 'ref_section', 'ref_own', 'forge_home', 'hb_new', 'hb_edit') or (request.endpoint and request.endpoint.startswith('models3d')) }}">{{ icon('u-grid') }}<span>Ещё</span></summary>
     <div class="dropdown">
       <a href="{{ url_for('ref_home') }}">{{ icon('u-book') }} Справочник</a>
       <a href="{{ url_for('models3d_gallery') }}">{{ icon('u-gem') }} 3D-галерея</a>
@@ -428,7 +429,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 <script src="{{ asset('push.js') }}" defer></script>
 <script src="{{ asset('motion.js') }}" defer></script>
 <script src="{{ asset('livebg.js') }}" data-more="{{ asset('livebg-more.js') }}" defer></script>
-<script src="{{ asset('forms.js') }}" defer></script>
+<script src="{{ asset('forms.js') }}" defer></script><script src="{{ asset('limits.js') }}" defer></script>
 <script src="{{ asset('sheet.js') }}" defer></script>{# таблицы вики: вкладки листов, закреплённые строки (turntables/sheets.py) #}
 <script src="{{ asset('mermaid.js') }}" data-lib="{{ asset('vendor/mermaid.min.js') }}" defer></script>{# схемы ```mermaid #}
 <script src="{{ asset('feedback.js') }}" defer></script>
@@ -495,7 +496,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') docu
 {% if not current_user %}{# вход и регистрация: живые поля, понятные ошибки, живой фон #}
 <script src="{{ asset('motion.js') }}" defer></script>
 <script src="{{ asset('livebg.js') }}" data-more="{{ asset('livebg-more.js') }}" defer></script>
-<script src="{{ asset('forms.js') }}" defer></script>
+<script src="{{ asset('forms.js') }}" defer></script><script src="{{ asset('limits.js') }}" defer></script>
 <script src="{{ asset('feedback.js') }}" defer></script>
 <script src="{{ asset('tips.js') }}" defer></script>
 <script src="{{ asset('selects.js') }}" defer></script>

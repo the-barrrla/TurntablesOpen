@@ -94,7 +94,7 @@
 <dialog class="modal modal-lg fcn" id="fcn-new" aria-labelledby="fcn-new-t">
   <form data-fcn-form data-url="{{ url }}" autocomplete="off"><input type="hidden" name="action" value="new">
     <h2 id="fcn-new-t">Новая фракция</h2>
-    <div class="fcn-f"><label for="fcn-new-n">Название</label><input id="fcn-new-n" name="name" maxlength="80" required placeholder="Стража Невервинтера"></div>
+    <div class="fcn-f"><label for="fcn-new-n">Название</label><input id="fcn-new-n" name="name" maxlength="100" required placeholder="Стража Невервинтера"></div>
     <fieldset class="fcn-presets"><legend>Заготовка: герб, девиз, звания, что доступно. Потом всё можно изменить</legend>
       <label class="fcn-preset"><input type="radio" name="preset" value="" checked><span><span class="fcn-blank">{{ icon('u-plus') }}</span><small>С чистого листа</small></span></label>
       {% for k, p in presets.items() %}<label class="fcn-preset"><input type="radio" name="preset" value="{{ k }}"><span>{{ F.crest(url_for('crest_file', spec=p[1])) }}<small>{{ p[0] }}</small></span></label>{% endfor %}
@@ -114,7 +114,7 @@
 <dialog class="modal modal-lg fcn" id="fcn-deed" aria-labelledby="fcn-deed-t">
   <form data-fcn-form data-url="{{ url }}" autocomplete="off"><input type="hidden" name="action" value="deed"><input type="hidden" name="ask">
     <h2 id="fcn-deed-t">Кому это важно?</h2>
-    <div class="fcn-f"><label for="fcn-deed-w">Почему</label><input id="fcn-deed-w" name="why" maxlength="200"></div>
+    <div class="fcn-f"><label for="fcn-deed-w">Почему</label><input id="fcn-deed-w" name="why" maxlength="240"></div>
     <ul class="fcn-votes">{% for f in items %}<li data-vote="{{ f.id }}">{{ F.crest(f.crest) }}<div class="fcn-what"><b>{{ f.name }}</b><small>{{ F.word(f.t, f.word) }} <span class="fcn-num">{{ f.sign }}</span></small></div>
       <div class="seg radio-seg" role="radiogroup" aria-label="{{ f.name }}: на сколько изменилось">{% for d in range(-3, 4) %}<label><input type="radio" name="d{{ f.id }}" value="{{ d }}"{{ ' checked' if d == 0 }}><span>{{ '−' if d < 0 else '+' if d > 0 }}{{ d|abs }}</span></label>{% endfor %}</div></li>{% endfor %}</ul>
     <div class="fcn-f fcn-show"><span class="fcn-lab">Игроки увидят</span>
@@ -141,7 +141,7 @@
     <h2 id="fcn-link-t">Кто они друг другу</h2>
     <div class="fcn-pair"><span data-side="a"></span><span data-side="b"></span></div>
     <div class="seg radio-seg" role="radiogroup" aria-label="Связь">{% for k, n in kinds.items() %}<label><input type="radio" name="kind" value="{{ k }}"><span>{{ n }}</span></label>{% endfor %}<label><input type="radio" name="kind" value="" checked><span>Ничего</span></label></div>
-    <div class="fcn-f"><label for="fcn-link-n">Почему</label><input id="fcn-link-n" name="note" maxlength="160" placeholder="Делят порт"></div>
+    <div class="fcn-f"><label for="fcn-link-n">Почему</label><input id="fcn-link-n" name="note" maxlength="200" placeholder="Делят порт"></div>
     <label class="switch"><input type="checkbox" name="shown" value="1"><span class="slider"></span> Игроки знают об этом</label>
     <p class="fcn-err" role="alert"></p>
     <div class="fcn-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Сохранить</button></div>

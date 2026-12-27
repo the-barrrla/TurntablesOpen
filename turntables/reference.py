@@ -234,7 +234,7 @@ def spells_items(ctx):
         flags = [w for w, on in (("ритуал", sp.get("ritual")), ("концентрация", sp.get("concentration"))) if on]
         sub = sp["school"] + ("; " + ", ".join(flags) if flags else "")
         out.append(_item(sp["id"], sp["name"], spell_facets(sp, nums.get(sp["id"])), sp.get("en"), sub,
-                         [sp["book_id"].removeprefix("hb-").upper()], LEVEL_NAME[sp["level"]], sp["id"] in banned, sp.get("aliases") or (), changed=FT.changed("p:" + sp["id"])))
+                         [sp["book_id"].removeprefix("hb-").upper()], LEVEL_NAME[sp["level"]], sp["id"] in banned, sp.get("aliases") or (), changed=FT.changed("p:" + sp["id"]), own=bool(sp.get("own"))))
     return out
 
 
@@ -593,7 +593,7 @@ def spell_groups():
 
 
 def tools_items(ctx):
-    return [_item(i, n, ["grp:" + g], "", sub, [], TOOL_GROUP_TITLE[g]) for i, n, g, sub in TU.API["items"](ctx)]
+    return [_item(i, n, ["grp:" + g], "", sub, [], TOOL_GROUP_TITLE[g], kind="item") for i, n, g, sub in TU.API["items"](ctx)]
 
 
 TOOL_GROUP_TITLE = {**PROF.TOOL_GROUPS, "own": "Другие"}
@@ -866,7 +866,7 @@ def record_title(sec, rid, rec):
             "weapons": lambda: rec["e"]["name"], "armor": lambda: rec["e"]["name"], "gear": lambda: rec["e"]["name"],
             "magic": lambda: rec["e"]["name"],
             "conditions": lambda: rec["cond"]["name"], "rules": lambda: rec["s"]["title"], "glossary": lambda: rec["t"]["term"],
-            "languages": lambda: rec["l"]["name"], "tools": lambda: rec["e"]["name"]}[sec]()
+            "languages": lambda: rec["l"]["name"], "tools": lambda: rec.get("name") or rec["e"]["name"]}[sec]()
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -889,8 +889,13 @@ def install(a):
         return out, {sid for sid, r in rows.items() if r["checked"]}
 
     def context(sec, cid=None):
-        cid = cid or request.args.get("c", type=int)  # боковая ширма «Отряда» и телевизор — о своей кампании
-        camp = a.get_campaign(cid) if cid else a.preferred_campaign()
+        if cid:
+            camp = a.get_campaign(cid)
+        else:                       # кампания из адреса: боковая ширма «Отряда» и телевизор — о своей кампании
+            asked = request.args.get("c", type=int)
+            camp = get_db().execute("SELECT * FROM campaigns WHERE id = ?", (asked,)).fetchone() if asked else None
+            if camp is None or not a.sandbox_visible(camp):       # такой нет (удалена, опечатка, чужая учебная): общий шаблон зовёт это на каждой
+                camp = a.preferred_campaign()                     # странице, и отказ здесь ронял её целиком, даже страницу «не найдено»
         rules = a.campaign_rules(camp["id"]) if camp else None
         ctx = {"gm": a.is_admin(), "camp": camp, "rules": rules, "banned": set(rules["spells_banned"]) if rules else set(), "spell_nums": {},
                "spell_checked": set()}

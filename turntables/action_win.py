@@ -229,9 +229,11 @@ def install(a):
         if not opts.get("abilities"):
             return []
         if opts.get("pal"):                    # напарник: умения его класса, счётчик — в той же строке
-            rows = []
+            rows, res = [], list(opts.get("res_all") or [])
+            have = {r.get("key") for r in res}                # как у героя: счётчика ещё нет в трекере — запас полный
+            res += [{"key": k, "name": n, "cur": mx, "max": mx} for k, n, mx, _back in opts["pal"].get("presets") or [] if k not in have]
             for ab in opts["abilities"]:
-                r = D.counter_for(list(opts.get("res_all") or []), ab["name"])
+                r = D.counter_for(res, ab["name"])
                 rows.append(dict(ab, short=ab["desc"], left=r["cur"] if r else None, max=r["max"] if r else None, tog="", does=[],
                                  meta=" · ".join(x for x in (f"{r['cur']} из {r['max']}" if r else "", {"bonus": "бонусное", "reaction": "реакция"}.get(ab["econ"], "")) if x)))
             return [{"title": "Умения напарника", "rows": rows}] if rows else []

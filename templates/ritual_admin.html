@@ -60,7 +60,7 @@
 </div></form>{% endfor %}{% if draft %}</div>{% endif %}
 <form method="post" class="ritual-hints" {% if draft %}onsubmit="return false"{% endif %}>{% if not draft %}{{ fields('hints') }}{% endif %}
 <label>Подсказки по порядку входа, каждая с новой строки <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее о подсказках" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>Первый вошедший увидит внизу экрана первую строку, второй увидит вторую, и так далее: новая подсказка появляется после каждого входа. Подсказка в строке места (справа от пароля) личная, её видит только тот, кто вошёл по этому свитку. Игрок видит обе.</span></span>
-<textarea name="hints" rows="4" {% if draft %}form="ritual-start"{% endif %} {% if r.phase not in ('draft','gather') %}readonly{% endif %} placeholder="Первому вошедшему — первая строка, второму — вторая…">{{ r.hints or '' }}</textarea></label>
+<textarea name="hints" rows="4" maxlength="5000" {% if draft %}form="ritual-start"{% endif %} {% if r.phase not in ('draft','gather') %}readonly{% endif %} placeholder="Первому вошедшему — первая строка, второму — вторая…">{{ r.hints or '' }}</textarea></label>
 {% if r.phase == 'gather' %}<button>Сохранить подсказки</button>{% endif %}</form>
 <div class="ritual-actions ritual-controls"><a class="btn" href="{{ url_for('ritual_invites') }}">Свитки-приглашения с QR-кодом</a><button type="button" onclick="print()" title="Список с именами, только для вас">Распечатать список</button>
 {% if draft %}<label class="check"><input type="checkbox" form="ritual-start" name="hold"> Придержать переход</label>

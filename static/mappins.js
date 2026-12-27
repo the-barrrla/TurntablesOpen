@@ -68,7 +68,7 @@
       sheet.innerHTML = '<div class="mp-grip"></div>' +
         '<h3>' + (isNew ? 'Новая метка' : 'Метка ' + (i + 1)) + '</h3>' +
         (isNew ? '' : '<p class="mp-meta">' + esc(p.author) + ', ' + esc(p.at) + (p.scope === 'me' ? ' (только автору и Мастеру)' : '') + '</p>') +
-        (p.can_edit || isNew ? '<textarea maxlength="300" rows="3" placeholder="Что здесь…">' + esc(p.text || '') + '</textarea>' : '<p class="mp-text">' + esc(p.text) + '</p>') +
+        (p.can_edit || isNew ? '<textarea maxlength="360" rows="3" placeholder="Что здесь…">' + esc(p.text || '') + '</textarea>' : '<p class="mp-text">' + esc(p.text) + '</p>') +
         ((isNew || p.can_scope) ? '<div class="mp-scope" role="group"><label><input type="radio" name="mpscope" value="all"' + (p.scope !== 'me' ? ' checked' : '') + '><span>Для всех</span></label>' +
           '<label><input type="radio" name="mpscope" value="me"' + (p.scope === 'me' ? ' checked' : '') + '><span>Только мне</span></label></div>' : '') +
         '<p class="mp-err" hidden></p><div class="mp-acts">' + (editable ? '<button type="button" class="btn btn-small mp-save">Сохранить</button>' : '') +

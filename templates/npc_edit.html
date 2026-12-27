@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ 'НПС: ' ~ form.name if row else 'Новый НПС' }}{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('charwin.css') }}">{% endblock %}
-{% from "_macros.html" import npc_input %}
+{% from "_macros.html" import npc_input, npc_pm %}
+{% from "_portrait_edit.html" import portrait_edit %}
 {% block content %}
 {# Окно НПС: режимы «Быстрый» (в сцене во время игры) и «Полный»; справа — «Так увидят игроки»:
    нажатие на строку открывает или прячет её (вместо «глазков» у полей). Имена полей для сервера прежние: show_<поле>. #}
@@ -31,7 +32,7 @@
         <div class="cw-sheet-body">
           <div class="npc-prev" role="group" aria-label="Что показать игрокам">
             <button type="button" class="np-row np-portrait" data-key="portrait" aria-pressed="{{ 'true' if 'portrait' in form.revealed else 'false' }}">
-              <span class="np-img" id="np-img">{% if form.portrait %}<img src="{{ url_for('portrait_file', name=form.portrait) }}" alt="">{% else %}{{ icon('u-portrait') }}{% endif %}</span>
+              <span class="np-img pframe" id="np-img">{% if form.portrait %}<img class="{{ npc_pm(row) }}" src="{{ url_for('portrait_file', name=form.portrait) }}" alt="">{% else %}{{ icon('u-portrait') }}{% endif %}</span>
               <span class="np-l">Портрет</span><span class="np-eye" aria-hidden="true">{{ icon('u-eye') }}{{ icon('u-eye-off') }}</span>
             </button>
             <input type="checkbox" name="show_portrait" value="1" hidden {{ 'checked' if 'portrait' in form.revealed }}>
@@ -50,17 +51,12 @@
     <div class="cw-main">
       <section class="turn-stage" aria-labelledby="npc-s-main">
         <h2 class="stage-h" id="npc-s-main">Главное</h2>
-        <div class="npc-hero">
-          <label class="portrait-pick" title="Портрет: JPG, PNG, WebP или GIF до {{ portrait_mb }} МБ">
-            {% if form.portrait %}<img id="portrait-preview" src="{{ url_for('portrait_file', name=form.portrait) }}" alt="">{% else %}<span id="portrait-preview" class="portrait-empty">{{ icon('u-portrait') }}<small>Портрет</small></span>{% endif %}
-            <input type="file" name="portrait" data-drop-target="Портрет НПС|откроется кадрирование|u-user" id="f-portrait" accept="image/*" hidden data-crop data-crop-preview="#portrait-preview" data-max-mb="{{ portrait_mb }}">
-          </label>
+        <div class="npc-hero cw-hero">
+          {{ portrait_edit(row, 'Портрет НПС', portrait_mb) }}
           <div class="npc-hero-f">
             {% for key, label, kind in fields if key in ('name', 'occupation') %}
             <label>{{ label }}{% if key == 'name' %} <span class="muted small">(обязательно)</span>{% endif %}{{ npc_input(key, form[key], genders) }}</label>
             {% endfor %}
-            {% if form.portrait %}<p class="small"><button type="button" class="linkbtn small" data-recrop="{{ url_for('portrait_file', name=portrait_orig(form.portrait)) }}" data-recrop-fallback="{{ url_for('portrait_file', name=form.portrait) }}" data-crop-preview="#portrait-preview">✂ изменить кадр</button>
-              &emsp;<label class="check small"><input type="checkbox" name="portrait_delete" value="1"> удалить портрет</label></p>{% endif %}
           </div>
         </div>
 
@@ -107,7 +103,7 @@
       <section class="turn-stage npc-full" aria-labelledby="npc-s-look">
         <h2 class="stage-h" id="npc-s-look">Облик и характер</h2>
         {% for key, label, kind in fields if key in ('appearance', 'personality') %}
-        <label>{{ label }}<textarea name="{{ key }}" rows="3">{{ form[key] or '' }}</textarea></label>
+        <label>{{ label }}<textarea name="{{ key }}" rows="3" maxlength="{{ NPC_TEXT_MAX }}">{{ form[key] or '' }}</textarea></label>
         {% endfor %}
       </section>
 
@@ -118,13 +114,13 @@
           <label class="grow">{{ label }}{{ npc_input(key, form[key], genders) }}</label>
           {% endfor %}
         </div>
-        <label>{{ labels.description }}<textarea name="description" rows="5" data-mdbar>{{ form.description or '' }}</textarea></label>
+        <label>{{ labels.description }}<textarea name="description" rows="5" maxlength="{{ NPC_TEXT_MAX }}" data-mdbar>{{ form.description or '' }}</textarea></label>
       </section>
 
       <section class="turn-stage npc-full" aria-labelledby="npc-s-gm">
         <h2 class="stage-h" id="npc-s-gm">{{ icon('u-lock') }} Тайное Мастера</h2>
         <label>Заметки Мастера <span class="muted small">(игроки их никогда не видят)</span>
-          <textarea name="gm_notes" rows="5" data-mdbar>{{ form.gm_notes or '' }}</textarea></label>
+          <textarea name="gm_notes" rows="5" maxlength="{{ NPC_TEXT_MAX }}" data-mdbar>{{ form.gm_notes or '' }}</textarea></label>
       </section>
     </div>
   </div>
@@ -135,5 +131,6 @@
   </div>
 </form>
 <script src="{{ asset('mdbar.js') }}" defer></script>
+<script src="{{ asset('portrait-edit.js') }}"></script>
 <script src="{{ asset('npc-edit.js') }}" defer data-names="{{ asset('names.json') }}" data-beasts="{{ url_for('bestiary_picker') }}"></script>
 {% endblock %}

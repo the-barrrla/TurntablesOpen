@@ -50,14 +50,14 @@ def clean_props(kind, f, old):
         if f.get(name) is not None:
             v = f.get(name, type=int)
             p[name] = max(lo, min(hi, v)) if v is not None else 0
-    text("name", 60)
-    text("text", 600)
+    text("name", 75)
+    text("text", 750)
     num("dc", 0, 40)
     if f.get("find") in TR.FIND:
         p["find"] = f.get("find")
     if kind == "trap":
-        text("effect", 300)
-        text("note", 1200)
+        text("effect", 360)
+        text("note", 1450)
         num("dc_disarm", 0, 40)
         if f.get("stop") is not None:
             p["stop"] = f.get("stop") == "1"
@@ -76,7 +76,7 @@ def clean_props(kind, f, old):
                 name, _, qty = line.rpartition("×") if "×" in line else (line, "", "")
                 if not name:
                     name, qty = line, ""
-                items.append([name.strip()[:80], max(1, min(9999, int(qty))) if qty.strip().isdigit() else 1])
+                items.append([name.strip()[:100], max(1, min(9999, int(qty))) if qty.strip().isdigit() else 1])
             p["items"] = items
     if f.get("state") in STATES[kind]:
         p["state"] = f.get("state")
@@ -145,7 +145,7 @@ def install(a, K):
             return
         db = get_db()
         mid = db.execute("INSERT INTO gm_messages (campaign_id, batch, body, style, sign, vanish, typewriter, sound, created_at) VALUES (?, ?, ?, 'whisper', '', 0, 0, 1, ?)",
-                         (cid, pysecrets.token_hex(4), body[:4000], now())).lastrowid
+                         (cid, pysecrets.token_hex(4), body[:5000], now())).lastrowid
         db.execute("INSERT INTO gm_message_to (message_id, user_id) VALUES (?, ?)", (mid, uid))
 
     def targets(m):

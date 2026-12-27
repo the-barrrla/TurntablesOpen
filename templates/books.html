@@ -8,7 +8,7 @@
 <p class="small tome-crumb"><a href="{{ url_for('party', cid=c.id) }}">← Отряд</a><button type="button" class="linkbtn tome-crumb-b">← Все книги</button></p>
 <div class="tome-head">
   <h1>{{ icon('u-book') }} Книги {{ help_q('books') }}</h1>
-  <div class="tome-head-act"><button type="button" class="btn btn-ghost" data-new="shelf">+ Полка</button><button type="button" class="btn" data-new="book" aria-haspopup="menu">+ Книга</button></div>
+  <div class="tome-head-act"><button type="button" class="btn btn-ghost" data-new="shelf">{{ icon('u-plus') }} Новая полка</button><button type="button" class="btn" data-new="book" aria-haspopup="menu">{{ icon('u-plus') }} Новая книга</button></div>
 </div>
 <div class="tome-cols">
   <nav class="tome-list" aria-label="Все книги"></nav>

@@ -1,12 +1,12 @@
-{# Мастерская классов: свои классы и подклассы Мастера (turntables/class_forge.py) и правки книжных (class_edits.py). #}
+{# Свои классы и подклассы Мастера (turntables/class_forge.py) и правки книжных (class_edits.py). #}
 {% extends "base.html" %}
-{% block title %}Мастерская классов · Справочник{% endblock %}
+{% block title %}Свои классы и подклассы · Справочник{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('homebrew.css') }}"><link rel="stylesheet" href="{{ asset('class-forge.css') }}">{% endblock %}
 {% block mainclass %}container forge-page forge-home{% endblock %}
 {% block content %}
 <header class="hb-head">
   <a class="hb-back" href="{{ url_for('ref_section', sec='classes') }}">← Справочник: Классы</a>
-  <h1>Мастерская классов</h1>
+  <h1>Свои классы и подклассы</h1>
 </header>
 
 <form class="card hb-card forge-start hb-tiles" method="get" action="{{ url_for('forge_new', kind='class') }}" data-forge-start>
@@ -34,7 +34,7 @@
   </div>
   <span class="hb-tag{{ ' hb-tag-own' if r.status == 'ready' else ' hb-tag-hidden' if r.status == 'archived' }}">{{ statuses[r.status] }}</span>
   <div class="forge-card-a">
-    <a class="btn btn-ghost btn-small" href="{{ url_for('forge_new', kind=r.kind, like=(r.rid if r.kind == 'class' else v.cls ~ '/' ~ r.rid)) }}">{{ icon('u-copy') }} Копия</a>
+    <a class="btn btn-ghost btn-small" href="{{ url_for('forge_new', kind=r.kind, like=(r.rid if r.kind == 'class' else v.cls ~ '/' ~ r.rid)) }}">{{ icon('u-copy') }} На основе</a>
     {% if not r.holders %}<form method="post" action="{{ url_for('forge_delete', rid=r.rid) }}" onsubmit="return confirm('Удалить эту запись насовсем?')">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-small">{{ icon('u-trash') }} Удалить</button></form>{% endif %}
   </div>
@@ -72,6 +72,7 @@
     f.querySelectorAll('[data-go]').forEach(function (x) { x.hidden = (x.dataset.go === 'book') !== (b.dataset.kind === 'book'); });
     f.action = b.dataset.kind === 'book' ? book : base + b.dataset.kind;
   });
+  if (/[?&]make=subclass\b/.test(location.search)) f.querySelector('[data-kind=subclass]').click();      // «Свой подкласс» в справочнике
 })();
 </script>
 {% endblock %}

@@ -4,7 +4,7 @@
   <form data-ms-form>
     <div class="ms-pic"><canvas data-ms-cv></canvas></div>
     <div class="ms-side">
-      <label>Название <input name="title" maxlength="120" autocomplete="off"></label>
+      <label>Название <input name="title" maxlength="150" autocomplete="off"></label>
       {% if drawn %}<label>Стиль <select name="style">{% for k, n in map_styles() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>{% endif %}
       <div class="ms-f">Край
         <div class="seg" role="group" aria-label="Край обрывка">
@@ -34,15 +34,15 @@
 </dialog>
 {% if drawn %}
 {% macro names(rel) %}
-  {% if ln[rel] %}<div class="cm-kin-n">{% for x in ln[rel] %}<label>{{ x.title }} <input name="n_{{ x.id }}" maxlength="60" value="{{ x.name }}" autocomplete="off"></label>{% endfor %}</div>
-  {% else %}<label>Как назвать эту карту <input name="n_{{ m.id }}" maxlength="60" value="{{ {'epoch': 'Сейчас', 'plane': 'Поверхность'}[rel] }}" autocomplete="off"></label>{% endif %}
+  {% if ln[rel] %}<div class="cm-kin-n">{% for x in ln[rel] %}<label>{{ x.title }} <input name="n_{{ x.id }}" maxlength="75" value="{{ x.name }}" autocomplete="off"></label>{% endfor %}</div>
+  {% else %}<label>Как назвать эту карту <input name="n_{{ m.id }}" maxlength="75" value="{{ {'epoch': 'Сейчас', 'plane': 'Поверхность'}[rel] }}" autocomplete="off"></label>{% endif %}
 {% endmacro %}
 <dialog class="modal cm-dlg cm-kin-dlg" id="cm-epoch" aria-labelledby="cm-epoch-t">
   <form method="post" action="{{ url_for('map_link', mid=m.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rel" value="epoch">
     <h2 id="cm-epoch-t">Другое время</h2>
     <div class="cm-kin-new">
-      <label>Новая карта <input name="name" maxlength="60" placeholder="До войны" autocomplete="off"></label>
+      <label>Новая карта <input name="name" maxlength="75" placeholder="До войны" autocomplete="off"></label>
       <div class="ms-f">Когда это было
         <div class="plates"><label class="check"><input type="radio" name="when" value="before" checked> Раньше</label><label class="check"><input type="radio" name="when" value="after"> Позже</label></div>
       </div>
@@ -56,7 +56,7 @@
   <form method="post" action="{{ url_for('map_link', mid=m.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rel" value="plane">
     <h2 id="cm-plane-t">Другой слой</h2>
-    <label>Новая карта <input name="name" maxlength="60" value="Подземье" autocomplete="off"></label>
+    <label>Новая карта <input name="name" maxlength="75" value="Подземье" autocomplete="off"></label>
     <div class="plates cm-kin-how">
       <label class="check"><input type="radio" name="how" value="under" checked> Пещеры под этой картой</label>
       <label class="check"><input type="radio" name="how" value="same"> Та же земля в другом облике</label>

@@ -30,7 +30,7 @@
     dp.querySelector('[data-jr-title]').textContent = 'Маршрут: ' + legs[legs.length - 1].label;
     var clock = !!j.now, wx = !!j.wx || O.road.weather;
     return '<div class="jr-legs"><div class="jr-legs-h" aria-hidden="true"><span></span><span>Точка</span><span>Местность до неё</span><span>Путь</span><span></span></div>' + legs.map(function (g, i) {
-      return '<div class="jr-row"><i class="jr-sw" style="background:' + g.color + '"></i><input data-k="label' + i + '" data-jr-label="' + i + '" value="' + esc(g.label) + '" maxlength="60" aria-label="Точка ' + (i + 1) + '">' +
+      return '<div class="jr-row"><i class="jr-sw" style="background:' + g.color + '"></i><input data-k="label' + i + '" data-jr-label="' + i + '" value="' + esc(g.label) + '" maxlength="75" aria-label="Точка ' + (i + 1) + '">' +
         '<select data-jr-t="' + i + '" aria-label="Местность: ' + esc(g.label) + '">' + group(O.terrains, g.t) + '</select><span class="jr-mi">' + esc(g.miles || '—') + '</span>' +
         '<button type="button" class="icon-btn" data-jr-del="' + i + '" aria-label="Убрать точку: ' + esc(g.label) + '">' + ic('u-close') + '</button>' + (g.mix ? '<small class="jr-mix">На карте: ' + esc(g.mix) + '</small>' : '') + '</div>';
     }).join('') + '</div>' +

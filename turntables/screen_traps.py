@@ -32,7 +32,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS screen_traps_base ON screen_traps (base, cid) 
 KINDS = {"trap": "ловушка", "hazard": "опасность"}
 LEVELS = {"nuis": "неприятность", "risk": "опасная", "dead": "смертельная"}
 LEVEL_GEN = {"nuis": "ловушки-неприятности", "risk": "опасной ловушки", "dead": "смертельной ловушки"}
-TEXTS = {"name": 80, "see": 600, "text": 1200}
+TEXTS = {"name": 100, "see": 750, "text": 1450}
 INTS = {"dc": 40, "disarm": 40, "save_dc": 40, "depth": 5000}
 EMPTY = {"name": "", "how": "mech", "level": "risk", "find": "per", "dc": 0, "see": "", "disarm": 0, "ab": "dex", "save_dc": 0, "ok": "half",
          "dmg": "", "dt": "", "dmg2": "", "dt2": "", "depth": 0, "cond": "", "text": ""}

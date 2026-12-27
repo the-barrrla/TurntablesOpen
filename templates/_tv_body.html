@@ -1,6 +1,6 @@
 {# Содержимое экрана телевизора (режим наблюдателя). Только то, что известно всем игрокам сразу.
    Перерисовывается целиком при каждом изменении в кампании (static/tv.js). #}
-{% from "_macros.html" import avatar, npc_avatar, fx_attrs with context %}
+{% from "_macros.html" import avatar, npc_avatar, npc_framed, fx_attrs with context %}
 {% import "_boon_band.html" as bb with context %}{# «Воины Валгаллы»: деления отряда #}
 {% macro chips(conds, exhaustion=0, conc=None, marks=()) -%}
 {% if conds or exhaustion or conc or marks %}<div class="tv-chips">
@@ -62,7 +62,7 @@
     {% if not heroes and not mystery %}<p class="tv-muted">{{ icon('u-shield') }} В отряде пока никого.</p>{% endif %}
     {% for n in companions %}
     <article class="tv-hero companion{{ ' down' if n.down and n.death }}" {{ fx_attrs('tv-npc-' ~ n.id, n.name, n.hp, n.hp_max, n.temp, n.conditions, n.conc, false, false, n.death, '', '', false, n.exhaustion, n.roll, n.hit) }}>
-      <span class="tv-av-wrap">{{ npc_avatar(n, 'tv-avatar') }}{% if n.dodge %}<span class="tv-dodge" title="Уклоняется">{{ icon('u-shield') }}</span>{% endif %}</span>
+      <span class="tv-av-wrap">{{ npc_framed(n, 'tv-avatar') }}{% if n.dodge %}<span class="tv-dodge" title="Уклоняется">{{ icon('u-shield') }}</span>{% endif %}</span>
       <div class="tv-hero-body">
         <div class="tv-hero-name">{{ n.name }}</div>
         <div class="tv-hero-sub muted">{{ n.sub }}</div>
@@ -92,7 +92,7 @@
         <li class="tv-cb-row kind-{{ r.kind }}{{ ' is-band' if r.band }}{{ ' current' if r.current and r.initiative is not none and not r.fallen }}{{ ' fallen' if r.fallen and not r.final }}{{ ' dying' if r.final }}{{ ' knocked' if r.knocked }}" data-cb="{{ r.id }}"{% if r.final %} data-fx-final="{{ r.final }}"{% endif %}
             {{ fx_attrs('tv-cb-' ~ r.id, r.name, r.hp, r.hp_max, r.temp, r.conds, r.conc, false, false, r.death, '', '', false, r.exhaustion, r.roll, r.hit) }}>
           <span class="tv-ini">{{ r.initiative if r.initiative is not none else '—' }}</span>
-          <span class="tv-mini-wrap">{% if r.portrait %}<img class="tv-mini" src="{{ url_for('portrait_file', name=r.portrait) }}" alt="">{% else %}<span class="tv-mini letter">{{ (r.name or '?')[:1]|upper }}</span>{% endif %}{% if r.dodge %}<span class="tv-dodge" title="Уклоняется">{{ icon('u-shield') }}</span>{% endif %}</span>
+          <span class="tv-mini-wrap">{% if r.portrait and r.mask|default(-1, true) >= 100 %}<span class="tv-mini pframe npc-framed"><img class="npf pm-{{ r.mask }}" src="{{ url_for('portrait_file', name=r.portrait) }}" alt=""></span>{% elif r.portrait %}<img class="tv-mini" src="{{ url_for('portrait_file', name=r.portrait) }}" alt="">{% else %}<span class="tv-mini letter">{{ (r.name or '?')[:1]|upper }}</span>{% endif %}{% if r.dodge %}<span class="tv-dodge" title="Уклоняется">{{ icon('u-shield') }}</span>{% endif %}</span>
           <div class="tv-cb-main">
             <div class="tv-cb-name">{{ r.name }}{% if r.kind != 'pc' %} <span class="kind-tag">{{ 'НПС' if r.kind == 'npc' else 'духи-воины' if r.band else 'враг' }}</span>{% endif %}{% if r.ac_pub %} <span class="ac-tag" title="Класс доспеха">{{ icon('u-shield') }} {{ r.ac_pub }}</span>{% endif %}</div>
             {{ chips(r.conds, r.exhaustion, r.conc, r.marks) }}
@@ -117,7 +117,7 @@
       <div class="tv-npcs">
         {% for n in scene %}
         <article class="tv-npc">
-          {{ npc_avatar(n, 'tv-npc-portrait') }}
+          {% if n.portrait_mask >= 100 %}<div class="tv-npc-portrait tv-npc-stage">{{ npc_framed(n, 'tv-npc-frame') }}</div>{% else %}{{ npc_avatar(n, 'tv-npc-portrait') }}{% endif %}
           <div class="tv-npc-body">
             <div class="tv-npc-name">{{ n.name or '???' }}</div>
             {% set who = [n.f.race.value, n.f.occupation.value]|select|list %}

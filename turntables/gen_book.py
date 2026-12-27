@@ -324,7 +324,7 @@ def install(a, K):
             K.save_handout(cid, title, shelf_text(p["place"], books))
             flash(f"Список из {len(books)} {G.plural(len(books), 'книги', 'книг', 'книг')} сохранён в материалы. Игроки увидят его, когда вы нажмёте «Показать».", "ok")
         else:
-            title, text = K.line(f, "r0_name", 80), K.line(f, "r0_notes", 1000)
+            title, text = K.line(f, "r0_name", 100), K.line(f, "r0_notes", 1200)
             if not title:
                 flash("Впишите название книги — без него материал не сохранить.", "error")
                 return back

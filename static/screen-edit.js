@@ -42,7 +42,7 @@
   }
   function grow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }
   function cell(v, head, col) {
-    return '<label class="scr-cell' + (head ? ' is-head' : '') + '"><span class="scr-cell-l" aria-hidden="true">' + esc(head ? '' : col) + '</span><textarea rows="1" maxlength="1200" aria-label="' + esc(head ? 'Название столбца' : col || 'Клетка') + '">' + esc(v) + '</textarea></label>';
+    return '<label class="scr-cell' + (head ? ' is-head' : '') + '"><span class="scr-cell-l" aria-hidden="true">' + esc(head ? '' : col) + '</span><textarea rows="1" maxlength="1450" aria-label="' + esc(head ? 'Название столбца' : col || 'Клетка') + '">' + esc(v) + '</textarea></label>';
   }
   function row(cells, cols, head) {
     return '<div class="scr-row" role="group">' + cols.map(function (c, i) { return cell(cells[i] || '', head, cols[i]); }).join('')
@@ -66,7 +66,7 @@
     return t;
   }
   function textEl(text, label) {
-    var t = el('<textarea class="scr-text" rows="3" maxlength="8000" aria-label="' + esc(label) + '"></textarea>');
+    var t = el('<textarea class="scr-text" rows="3" maxlength="10000" aria-label="' + esc(label) + '"></textarea>');
     t.value = text;
     return t;
   }
@@ -179,7 +179,7 @@
   }
   function one(f) {      // короткий текст: подсказка к слову
     var id = 'scr-f-' + f.key.replace(/\W/g, '-');
-    return '<div class="scr-f">' + headRow(f.label, f.key, id) + fresh(f) + '<textarea class="scr-one" id="' + id + '" rows="2" maxlength="1200" data-f="' + esc(f.key) + '"></textarea></div>';
+    return '<div class="scr-f">' + headRow(f.label, f.key, id) + fresh(f) + '<textarea class="scr-one" id="' + id + '" rows="2" maxlength="1450" data-f="' + esc(f.key) + '"></textarea></div>';
   }
   /* поля своего раздела и хоумрула: по порядку, подпись над каждым */
   function ownField(f) {
@@ -207,7 +207,7 @@
       return '<div class="scr-f">' + headRow(f.label, f.key) + fresh(f) + '<div class="scr-blocks" data-f="' + esc(f.key) + '"></div></div>';
     }).join('');
     if (rows.length) html += '<div class="scr-f"><div class="brf-f"><span class="brf-lab">Таблица</span></div><div class="scr-fixed">' + rows.map(function (f) {
-      return '<div class="scr-fixed-row"><b>' + esc(f.label) + '</b><textarea class="scr-one" rows="1" maxlength="1200" data-f="' + esc(f.key) + '" aria-label="' + esc(f.label) + '"></textarea>'
+      return '<div class="scr-fixed-row"><b>' + esc(f.label) + '</b><textarea class="scr-one" rows="1" maxlength="1450" data-f="' + esc(f.key) + '" aria-label="' + esc(f.label) + '"></textarea>'
         + '<button type="button" class="icon-btn" data-reset="' + esc(f.key) + '" aria-label="Сбросить: ' + esc(f.label) + '" data-tip="Вернуть текст сайта">' + ic('u-undo') + '</button></div>';
     }).join('') + '</div></div>';
     if (hints.length) html += '<details class="scr-hints"' + (hints.length < 3 ? ' open' : '') + '><summary>' + (hints.length === 1 ? 'Подсказка к слову' : 'Подсказки к словам (' + hints.length + ')') + '</summary>' + hints.map(one).join('') + '</details>';

@@ -1,6 +1,6 @@
 {# Быстрая правка НПС в «Отряде» (только Мастер). n — npc_info(), npc_fields — поля. #}
 <details class="npc-quick">
-  <summary>{{ icon('u-edit') }} Править и что знают игроки</summary>
+  <summary>{{ icon('u-edit') }} Изменить и что знают игроки</summary>
   <form method="post" action="{{ url_for('npc_quick', nid=n.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="switch sw-line"><input type="checkbox" name="listed" value="1" {{ 'checked' if n.listed }}><span class="slider"></span> Игроки знают об этом НПС (видят карточку)</label>
@@ -10,7 +10,7 @@
     <div class="nq-row">
       <label class="eye" title="Показывать игрокам"><input type="checkbox" name="show_{{ key }}" value="1" {{ 'checked' if key in n.revealed }}>{{ icon('u-eye') }}</label>
       <label class="grow">{{ label }}
-        {% if kind == 'text' %}<textarea name="{{ key }}" rows="2">{{ n.f[key].value or '' }}</textarea>
+        {% if kind == 'text' %}<textarea name="{{ key }}" rows="2" maxlength="{{ NPC_TEXT_MAX }}">{{ n.f[key].value or '' }}</textarea>
         {% else %}{{ npc_input(key, n.f[key].value, genders) }}{% endif %}</label>
     </div>
     {% endfor %}

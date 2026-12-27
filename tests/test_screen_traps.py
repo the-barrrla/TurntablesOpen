@@ -65,7 +65,7 @@ ok(ST.DC_BOOK == {"nuis": "10–11", "risk": "12–15", "dead": "16–20"} and S
 ok(save("pit").status_code == 200 and not rows(), "сохранили без изменений — правки нет")
 ok(save("pit", depth="30", name="Глубокая яма").status_code == 200, "яма поправлена")
 P = page()
-ok("Глубокая яма" in P and "3к6 дробящего" in P and "Яма с крышкой" not in P and "изменена" in P, "на ширме — новая, падение пересчитано")
+ok("Глубокая яма" in P and "3к6 дробящего" in P and "Яма с крышкой" not in P and ">изменено</span>" in P, "на ширме — новая, падение пересчитано")
 ok("Яма с крышкой" in page(c=other) and "Глубокая яма" not in page(c=other), "в другой кампании — как на сайте")
 rev = fields(dlg("pit").get_data(as_text=True))["rev"]
 save("pit", depth="40")
@@ -108,7 +108,7 @@ ok(act("show", "walls").status_code == 404 and act("drop", "walls").status_code 
 r = save("new", kind="trap", name="Гнилой мостик", dc="13", ab="dex", save_dc="12", dmg="2к6", dt="bludg", see="Доски темнее.", text="Доски держат одного.")
 key = f"own-{rows()[0]['id']}"
 P = page()
-ok(r.status_code == 200 and r.get_json()["changed"] == 1 and P.index("Гнилой мостик") < P.index("Яма с крышкой") and "ваша" in P, "своя — первой, с меткой")
+ok(r.status_code == 200 and r.get_json()["changed"] == 1 and P.index("Гнилой мостик") < P.index("Яма с крышкой") and ">своё</span>" in P, "своя — первой, с меткой")
 ok("Гнилой мостик" not in page(c=other) and dlg(key, other).status_code == 404, "в другой кампании её нет")
 put = json.loads(re.search(r'data-trap-scene="(.*?)">', gm.get(f"/ref/rules/traps?frag=1&c={cid}").get_data(as_text=True))[1].replace("&#34;", '"').replace("&#39;", "'"))
 ok(put["title"] == "Гнилой мостик" and put["dt"] == "дробящий" and put["text"] == "Доски темнее." and put["note"] == "Доски держат одного.", "«В сцену»: поля формы «Скрытое в сцене»")

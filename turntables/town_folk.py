@@ -66,7 +66,7 @@ def person(rng, race, last=None, sex=None, style=None):
     st, sx = style or rng.choice(G.name_styles(race)), sex or rng.choice("mf")
     base = last if last is not None else rng.choice(st["last"])
     name = " ".join(x for x in (rng.choice(st[sx]), G.gendered(base, sx == "f", st["id"] == "slavic")) if x)
-    return {"name": name[:80], "race": race, "sex": sx, "last": base, "style": st}
+    return {"name": name[:100], "race": race, "sex": sx, "last": base, "style": st}
 
 
 def family(rng, race, ward):

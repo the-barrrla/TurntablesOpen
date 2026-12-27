@@ -1,4 +1,4 @@
-{% from "_macros.html" import npc_card, npc_avatar with context %}
+{% from "_macros.html" import npc_card, npc_framed with context %}
 <section class="party-section party-scene" id="scene" data-tab-parent="members">
   {% if npc_suggest %}<script type="application/json" id="suggest-data">{{ npc_suggest|tojson }}</script>{% endif %}
   {% if is_admin %}{% include "_scene_secrets.html" %}{% endif %}
@@ -14,7 +14,7 @@
     {% for n in scene %}
     <a class="scene-npc{{ ' unlisted' if not n.listed }}" href="{{ url_for('npc_view', nid=n.id) }}"{% if is_admin %} data-dialog="npc-dlg-{{ n.id }}"{% endif %}
        data-tip="{{ n.name or '???' }}{% set info = [n.f.race.value, n.f.occupation.value, ('отношение: ' ~ n.f.attitude.value) if n.f.attitude.value]|select|join(', ') %}{% if info or not n.listed %}|{{ info }}{{ ' · ' if info and not n.listed }}{{ 'скрыт от игроков' if not n.listed }}{% endif %}">
-      <span class="scene-ring">{{ npc_avatar(n, 'scene-ava') }}</span>
+      <span class="scene-ring">{{ npc_framed(n, 'scene-ava') }}</span>
       <b>{{ n.name or '???' }}</b>
       <small>{{ n.f.occupation.value or n.f.race.value or ('скрыт от игроков' if not n.listed else '') }}</small>
     </a>
@@ -41,7 +41,7 @@
   {% for n in all_npcs if not n.companion %}
   <dialog class="modal member-dialog" id="npc-dlg-{{ n.id }}" aria-labelledby="npc-dlg-{{ n.id }}-t">
     <div class="md-head">
-      {{ npc_avatar(n, 'portrait md-portrait') }}
+      {{ npc_framed(n, 'portrait md-portrait') }}
       <div>{% set lw = ((n.name or '?').split() or ['?'])|map('length')|max %}<h2 id="npc-dlg-{{ n.id }}-t"{% if (n.name or '')|length > 12 or lw > 10 %} class="{{ 'nm-long' if n.name|length > 12 }}{{ ' nm-xlong' if n.name|length > 18 }}{{ ' nm-word' if lw > 10 }}"{% endif %}><a href="{{ url_for('npc_view', nid=n.id) }}">{{ n.name or '???' }}</a></h2>
         <p class="muted">{{ [n.f.race.value, n.f.occupation.value]|select|join(', ') or 'НПС' }}{{ ' · в сцене' if n.in_scene }}{{ ' · скрыт от игроков' if not n.listed }}</p></div>
       <button type="button" class="x" data-close-dialog aria-label="Закрыть">×</button>

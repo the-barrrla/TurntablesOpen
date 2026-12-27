@@ -46,7 +46,7 @@ KIND_NAME = {"class": "класс", "subclass": "подкласс"}
 STATUS = {"draft": "Черновик", "ready": "В игре", "archived": "В архиве"}
 BOOK_STATUS = {"": "Как в книге", "draft": "Черновик правок", "ready": "Изменён", "archived": "Как в книге"}          # правки книжного класса: class_edits.py
 SRC = "своё"
-SRC_NAME = "Своё Мастера"
+SRC_NAME = "Своё"
 PREVIEW = 0          # номер записи-невидимки: в неё ложится то, что сейчас в форме, пока считается «Как увидит игрок»
 ABIL = {a["id"]: a["name"] for a in D.ABILITIES}
 SKILLS = [s["id"] for s in D.SKILLS]
@@ -225,7 +225,7 @@ def _steps(v, hi):
 def _slots(v, err):
     """Своя таблица ячеек: ступени «с уровня — 4/3/2» (сколько ячеек 1, 2, 3 круга…)."""
     out = []
-    for lv, x in (FR._by(v, lambda x: FR.line(x, 40)) or {}).get("by", []) if isinstance(v, dict) else []:
+    for lv, x in (FR._by(v, lambda x: FR.line(x, 50)) or {}).get("by", []) if isinstance(v, dict) else []:
         nums = [FR.num(n, 0, 9, 0) for n in re.split(r"[^\d]+", x) if n][:9]
         while nums and not nums[-1]:
             nums.pop()
@@ -258,7 +258,7 @@ def _magic(raw, kinds, err, sub=False):
 def _cols(raw, err):
     out, names = [], set()
     for r in (raw if isinstance(raw, list) else [])[:8]:
-        name = FR.line(r.get("name"), 40) if isinstance(r, dict) else ""
+        name = FR.line(r.get("name"), 50) if isinstance(r, dict) else ""
         vals = [FR.line(x, 20) for x in (r.get("vals") or [])[:20]] if name and isinstance(r.get("vals"), list) else []
         if not name:
             if isinstance(r, dict) and any(r.get("vals") or []):
@@ -309,7 +309,7 @@ def _feats(raw, cols, errs):
 
 
 def _name(raw, kind, rid, errs):
-    name = FR.line(raw.get("name"), 60)
+    name = FR.line(raw.get("name"), 75)
     if not name:
         errs.append(("name", "Впишите название"))
     low = name.lower().replace("ё", "е")
@@ -337,7 +337,7 @@ def clean(kind, raw, rid=None):
         pools = set(P.POOL_NAMES) | set(known)
         v.update(icon=raw.get("icon") if raw.get("icon") in ICONS else "k-fighter", main=_ids(raw.get("main"), ABIL), hit_die=FR.num(raw.get("hit_die"), 4, 20, 8), saves=_ids(raw.get("saves"), ABIL),
                  fixed=_ids(raw.get("fixed"), known), skill_count=FR.num(raw.get("skill_count"), 0, 18, 2), skill_list=_ids(raw.get("skill_list"), SKILLS), equipment=FR.para(raw.get("equipment"), 1500),
-                 sub_label=FR.line(raw.get("sub_label"), 60) or "Архетип", sub_level=FR.num(raw.get("sub_level"), 1, 20, 3),
+                 sub_label=FR.line(raw.get("sub_label"), 75) or "Архетип", sub_level=FR.num(raw.get("sub_level"), 1, 20, 3),
                  asi=sorted({FR.num(x, 1, 20, 0) for x in raw.get("asi") if FR.num(x, 1, 20, 0)}) if isinstance(raw.get("asi"), list) else list(CD.DEFAULT_ASI),
                  mc_req=_ids(raw.get("mc_req"), ABIL), mc_any=bool(raw.get("mc_any")), mc_fixed=_ids(raw.get("mc_fixed"), known), mc_skills=FR.num(raw.get("mc_skills"), 0, 6, 0),
                  choices=[{"n": FR.num(x.get("n"), 1, 8, 1), "pool": _ids(x.get("pool"), pools)} for x in (raw.get("choices") if isinstance(raw.get("choices"), list) else [])[:8]
@@ -669,7 +669,8 @@ def _spells(lists, book=None):
     named = {rid: ({HB._spell_en(n) for n in m["add"]}, {HB._spell_en(n) for n in m["drop"]}) for rid, m in {**book, **lists}.items()}
 
     def takes(sp, rid, m, have):
-        return sp["en"] not in named[rid][1] and (sp["en"] in named[rid][0] or any(c in have for c in m["lists"]) and (not m["schools"] or sp["school"] in m["schools"]))
+        key = D.spell_key(sp)                       # так же называет заклинание HB._spell_en: у своего заклинания Мастера английского нет
+        return key not in named[rid][1] and (key in named[rid][0] or any(c in have for c in m["lists"]) and (not m["schools"] or sp["school"] in m["schools"]))
     for sp in D.SPELLS:
         old = was.get(sp["id"])
         base = old[1] if old and old[0] is sp else list(sp["classes"])
@@ -763,6 +764,30 @@ def holders(db, rid):
         if rid in [d.get("class"), d.get("subclass"), *(d.get("class_path") or []), *(d.get("subclasses") or {}).values()]:
             out.append({"id": ch["id"], "name": ch["name"]})
     return out
+
+
+def orphaned(db, kind, r, v, used):
+    """Правка, после которой герои молча остались бы без подкласса → (поле, что сделать) или None.
+    Свой подкласс переводят на другой класс; у своего класса убирают книжный подкласс из «подойдут».
+    r — запись как в базе, v — как в форме, used — герои с этой записью (holders)."""
+    if kind == "subclass":
+        if used and r["v"].get("cls") != v["cls"]:
+            return ("cls", f"Класс сменить нельзя: этот подкласс есть у героев ({', '.join(h['name'] for h in used[:5])}). Сначала выберите им другой подкласс.")
+        return None
+    gone = {ref.split("/")[1]: ref for ref in set(r["v"].get("borrow") or []) - set(v.get("borrow") or [])}
+    hit = {}
+    for ch in db.execute("SELECT name, data FROM characters WHERE data LIKE ? ORDER BY name", (f'%"{r["rid"]}"%',)) if gone else ():
+        d = json.loads(ch["data"] or "{}")
+        subs = d.get("subclasses") if isinstance(d.get("subclasses"), dict) else {}
+        for sid in {subs.get(r["rid"]), d.get("subclass") if d.get("class") == r["rid"] else None} & set(gone):
+            hit.setdefault(gone[sid], []).append(ch["name"])
+    if not hit:
+        return None
+    def title(ref):
+        cid, sid = ref.split("/")
+        return next((s["name"] for s in (D.CLASSES_BY_ID.get(cid) or {}).get("subclasses") or [] if s["id"] == sid), sid)
+    return ("borrow", "Убрать из подходящих нельзя: " + "; ".join(f"«{title(ref)}» выбран у героев этого класса ({', '.join(names[:5])})" for ref, names in sorted(hit.items()))
+            + ". Сначала выберите им другой подкласс.")
 
 
 def owned_subs(db, rid):
@@ -1181,6 +1206,9 @@ def install(a):
         if want == "draft" and used:
             errors.append(("name", f"В черновик нельзя: этот {KIND_NAME[kind]} есть у героев ({', '.join(h['name'] for h in used[:5])}). Уберите его в архив."))
             return page(kind, v, rid, r["status"], errors, 400)
+        lost = orphaned(db, kind, r, v, used) if rid else None
+        if lost:                                 # герои остались бы без подкласса, и никто бы об этом не узнал
+            return page(kind, v, rid, r["status"], errors + [lost], 400)
         if want != "draft":
             fail = "" if errors else checked(kind, v)
             errors += [("feats", fail)] if fail else []

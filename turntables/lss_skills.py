@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS lss_picks (            -- что герой берё�
     updated_at TEXT NOT NULL DEFAULT ''
 );
 """
-OWN_LIMIT = 1500
+OWN_LIMIT = 1800
 LSS_MAX = 99            # счётчик LSS — до 98: «Наложение рук» на 100 хитов остаётся словами
 # «Способности X (Название)» — как это называют в листах LSS
 SUB_OF = {"artificer": "специализации", "barbarian": "пути", "bard": "коллегии", "cleric": "домена", "druid": "круга",

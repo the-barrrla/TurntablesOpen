@@ -23,8 +23,8 @@
       {% for l in rows %}
       <div class="hb-lang" role="group" aria-label="{{ l.name }}">
         <a href="{{ url_for('hb_edit', sec='languages', rid=l.id) }}">{{ l.name }}</a>
-        <input name="who-{{ l.id }}" value="{{ l.who }}" maxlength="160" autocomplete="off" aria-label="Кто говорит: {{ l.name }}" placeholder="{{ l.auto or 'кто говорит' }}">
-        <input name="script-{{ l.id }}" value="{{ l.script }}" maxlength="60" autocomplete="off" aria-label="Письменность: {{ l.name }}" placeholder="письменность">
+        <input name="who-{{ l.id }}" value="{{ l.who }}" maxlength="200" autocomplete="off" aria-label="Кто говорит: {{ l.name }}" placeholder="{{ l.auto or 'кто говорит' }}">
+        <input name="script-{{ l.id }}" value="{{ l.script }}" maxlength="75" autocomplete="off" aria-label="Письменность: {{ l.name }}" placeholder="письменность">
       </div>
       {% endfor %}
     </div>

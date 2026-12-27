@@ -130,7 +130,7 @@ ok("Барон Штейн" in gm.get("/wiki/Барон Штейн").get_data(as_
    "у статьи — обратная ссылка с доски")
 
 # ---------- редактор ----------
-ok(gm.get("/edit/Расклад").headers["Location"].endswith("/board/edit/%D0%A0%D0%B0%D1%81%D0%BA%D0%BB%D0%B0%D0%B4"), "«Править» ведёт в редактор доски")
+ok(gm.get("/edit/Расклад").headers["Location"].endswith("/board/edit/%D0%A0%D0%B0%D1%81%D0%BA%D0%BB%D0%B0%D0%B4"), "«Изменить» ведёт в редактор доски")
 he = gm.get("/board/edit/Расклад").get_data(as_text=True)
 ok('data-mode="edit"' in he and "data-bde-cfg" in he and "bde-titles" in he, "редактор открывается")
 cfg = json.loads(re.search(r'<script type="application/json" data-bde-cfg>(.*?)</script>', he, re.S).group(1))
@@ -216,7 +216,7 @@ ok(r.status_code == 302 and len(json.loads(q("SELECT content FROM articles WHERE
    "доска из файла .canvas, название — из имени файла")
 r = gm.post("/board/new", data={"csrf_token": gm.t, "title": "Ещё", "canvas": (io.BytesIO(b"oops"), "x.canvas")}, content_type="multipart/form-data")
 ok(r.status_code == 200 and "не похоже на доску" in r.get_data(as_text=True), "не доска — понятная ошибка")
-ok("+ Доска" in gm.get("/wiki").get_data(as_text=True), "на главной вики — кнопка новой доски")
+ok("Новая доска" in gm.get("/wiki").get_data(as_text=True), "на главной вики — кнопка новой доски")
 
 # ---------- телевизор ----------
 r = gm.post("/tv/remote", data={"csrf_token": gm.t, "action": "page", "page": "wiki", "arg": "Расклад сил"}, headers={"X-Requested-With": "fetch"})

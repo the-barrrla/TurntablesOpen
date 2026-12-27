@@ -8,7 +8,7 @@
 <p class="muted">{{ 'Меню открыто: игроки видят его на «Отряде» и заказывают сами.' if t.open else 'Меню закрыто, игроки его не видят.' }}</p>
 <form method="post" class="card fdt-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label class="fdt-title">Название <input name="title" value="{{ t.title }}" maxlength="120"></label>
+  <label class="fdt-title">Название <input name="title" value="{{ t.title }}" maxlength="150"></label>
   {% include "_tavern_rows.html" %}
   <div class="fd-foot">
     <button class="btn btn-ghost btn-danger" name="act" value="delete" formnovalidate data-sure="Удалить меню «{{ t.title }}»?" data-sure-yes="Удалить">Удалить</button>

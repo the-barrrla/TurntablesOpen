@@ -8,7 +8,7 @@
     <h1>3D-галерея</h1>
     <p class="muted">{% if models %}{{ models|length }} {{ 'модель' if models|length % 10 == 1 and models|length % 100 != 11 else ('модели' if models|length % 10 in (2, 3, 4) and models|length % 100 not in (12, 13, 14) else 'моделей') }}. Наведите, чтобы закрутить быстрее, или откройте, чтобы покрутить самому.{% else %}Миниатюры, артефакты и чудовища мира в объёме.{% endif %}</p>
   </div>
-  {% if is_admin %}<a class="btn" href="{{ url_for('models3d_edit') }}">+ Модель</a>{% endif %}
+  {% if is_admin %}<a class="btn" href="{{ url_for('models3d_edit') }}">{{ icon('u-plus') }} Новая модель</a>{% endif %}
 </div>
 
 {% if models %}
@@ -32,7 +32,7 @@
   <h2 class="card-title">Пока на полках пусто</h2>
   {% if is_admin %}
   <p>Сделайте модель в Blender и выгрузите её: <b>Файл → Экспорт → glTF 2.0</b>, формат <b>glTF Binary (.glb)</b>. Текстуры и материалы попадут в один файл.</p>
-  <p><a class="btn" href="{{ url_for('models3d_edit') }}">+ Добавить первую модель</a></p>
+  <p><a class="btn" href="{{ url_for('models3d_edit') }}">{{ icon('u-plus') }} Новая модель</a></p>
   {% else %}
   <p class="muted">Мастер ещё не выставил ни одной модели.</p>
   {% endif %}

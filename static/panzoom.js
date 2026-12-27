@@ -118,8 +118,10 @@
     stage.addEventListener('contextmenu', function (e) { if (!skip(e)) e.preventDefault(); });
     window.addEventListener('contextmenu', function (e) { if (Date.now() - eatMenu < 600) { e.preventDefault(); eatMenu = 0; } }, true);
     stage.addEventListener('mousedown', function (e) { if (e.button === 1 && !skip(e)) e.preventDefault(); });
+    // клавиши сцены — только когда нажали на ней самой: в поле карточки или панели внутри сцены «+», «−», «=» и стрелки — это текст и курсор
+    function typing(t) { return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); }
     stage.addEventListener('keydown', function (e) {
-      if (o.keys === false || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (o.keys === false || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
       var step = 60;
       if (e.key === '+' || e.key === '=') pz.zoomAt(1.25, null, null, true);
       else if (e.key === '-') pz.zoomAt(1 / 1.25, null, null, true);

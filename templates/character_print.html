@@ -255,7 +255,7 @@
 </div>
 <script>window.PrintThumbs = { {%- for s in ['old'] + skins %}{{ s|tojson }}: {{ asset('print/thumbs/' ~ s ~ '.webp')|tojson }}{{ ', ' if not loop.last }}{% endfor -%} };</script>
 {% for f in ['pages', 'layout', 'skins', 'skins2', 'skins3', 'meta', 'photo', 'stickers', 'ornaments', 'panel'] %}<script src="{{ asset('print/' ~ f ~ '.js') }}"></script>
-{% endfor %}{% if can_edit %}<script src="{{ asset('print-edit.js') }}" data-url="{{ url_for('print_edit', cid=ch.id) }}" data-csrf="{{ csrf_token() }}"></script>
+{% endfor %}{% if can_edit %}<link rel="stylesheet" href="{{ asset('limits.css') }}"><script src="{{ asset('limits.js') }}" defer></script><script src="{{ asset('print-edit.js') }}" data-url="{{ url_for('print_edit', cid=ch.id) }}" data-csrf="{{ csrf_token() }}"></script>
 {% if is_admin %}<script src="{{ asset('briefs.js') }}" data-url="{{ url_for('brief_edit') }}" data-csrf="{{ csrf_token() }}"></script>{% endif %}{% endif %}
 </body>
 </html>

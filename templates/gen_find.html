@@ -45,12 +45,12 @@
     {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
     <h3>Куда деть находку</h3>
     <label class="gn-f"><span>Название</span>
-      <input type="text" name="t_title" value="{{ res.name }}" maxlength="80" class="gn-wide gn-text" autocomplete="off"></label>
+      <input type="text" name="t_title" value="{{ res.name }}" maxlength="100" class="gn-wide gn-text" autocomplete="off"></label>
     <label class="gn-f"><span>Что видит отряд</span>
-      <textarea name="t_text" rows="2" maxlength="600" class="gn-area">{{ res.body }}</textarea>
+      <textarea name="t_text" rows="2" maxlength="750" class="gn-area">{{ res.body }}</textarea>
       <small class="muted">Это прочтут игроки. Можно поправить.</small></label>
     <label class="gn-f"><span>Заметки Мастера</span>
-      <textarea name="t_notes" rows="2" maxlength="600" class="gn-area">{{ res.detail|capitalize }}. {{ res.hook }}</textarea>
+      <textarea name="t_notes" rows="2" maxlength="750" class="gn-area">{{ res.detail|capitalize }}. {{ res.hook }}</textarea>
       <small class="muted">Игрокам не уходят: попадут только в ваш лог и в спрятанную метку на карте.</small></label>
     <div class="gn-acts">
       <button class="btn btn-primary" name="do" value="all">{{ icon('u-bell') }} Показать игрокам</button>

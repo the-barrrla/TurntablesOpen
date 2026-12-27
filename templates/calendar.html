@@ -159,8 +159,8 @@
   <form method="post" action="{{ url_for('calendar_event', cid=c.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ here }}"><input type="hidden" name="day" value="">
     <h2 id="cal-ev-t">Событие: <span data-cal-ev-label></span></h2>
-    <label>Что <input name="title" maxlength="80" required placeholder="Праздник Урожая, срок долга барону…"></label>
-    <label>Подробнее <textarea name="note" rows="3" maxlength="500"></textarea></label>
+    <label>Что <input name="title" maxlength="100" required placeholder="Праздник Урожая, срок долга барону…"></label>
+    <label>Подробнее <textarea name="note" rows="3" maxlength="600"></textarea></label>
     <label class="switch sw-line"><input type="checkbox" name="gm_only" value="1"><span class="slider"></span> Видно только Мастеру</label>
     <div class="cal-ev-list" data-cal-ev-list></div>
     <div class="row"><button type="button" class="btn btn-ghost" data-close-dialog>Отмена</button><button class="btn">Добавить</button></div>

@@ -9,7 +9,7 @@
   {% else %}<p class="muted small">Опыт за задание, отыгрыш или находку делится поровну между отмеченными героями.</p>{% endif %}
   <div class="row">
     <label class="small-f">Сколько всего <input name="total" type="number" min="0" inputmode="numeric" value="{{ award.total if award else '' }}" id="xp-total"></label>
-    {% if not award %}<label class="grow">За что <input name="why" maxlength="80" placeholder="например, спасли караван"></label>{% endif %}
+    {% if not award %}<label class="grow">За что <input name="why" maxlength="100" placeholder="например, спасли караван"></label>{% endif %}
   </div>
   <div class="pick-list">
     {% for ch in heroes %}{% set nx = xp_next(ch.calc.level) %}

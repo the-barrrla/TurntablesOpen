@@ -1,5 +1,5 @@
 """Своё и правки справочника: Мастер правит справочные расы, языки, вещи,
-предыстории и черты на весь сайт, сбрасывает поле или всю запись к справочной, добавляет своё («+ Своё», «На основе»),
+предыстории и черты на весь сайт, сбрасывает поле или всю запись к справочной, добавляет своё («Своя раса», «На основе»),
 убирает язык из мира. Игроку правка закрыта, но метки видны. Лист героя считает по новым данным."""
 import json
 from common import *  # noqa: F401,F403
@@ -41,7 +41,7 @@ ok(post("/ref/races/firbolg/reset", pl).status_code in (302, 403), "игрок �
 ok(gm.get("/ref/races/firbolg").status_code == 200 and gm.get("/ref/races/new").status_code == 200, "запись и «новое» не путаются")
 ok(gm.get("/ref/spells/new").status_code == 404, "в разделах без своего — нет страницы «новое»")
 r = gm.get("/ref/races")
-ok("/ref/races/new" in text(r), "в списке рас у Мастера — «+ Своё»")
+ok("/ref/races/new" in text(r), "в списке рас у Мастера — «Своя раса»")
 ok("/ref/races/new" not in text(pl.get("/ref/races")), "у игрока кнопки нет")
 
 # ---------------------------------------------------------------- правка: фирболг без великаньего
@@ -96,7 +96,7 @@ ok("language:giant" in fixed("race:goliath"), "«Вернуть в мир»")
 # таблица языков ширмы — из справочника; «Кто говорит» и «Письменность» правятся в записи и таблицей
 lt = lambda c=pl: text(c.get("/ref/rules/languages?frag=1"))
 ok("Кобольдский" in lt() and "Куори" in lt() and "великаны, огры" in lt(), "ширма: свой язык и все справочные")
-ok("Править таблицу" in lt(gm) and "Править таблицу" not in lt(), "«Править таблицу» — только Мастеру")
+ok("Изменить таблицу" in lt(gm) and "Изменить таблицу" not in lt(), "«Изменить таблицу» — только Мастеру")
 ok(pl.get("/ref/languages/table").status_code in (302, 403) and gm.get("/ref/languages/table").status_code == 200, "таблица правки закрыта игроку")
 ok(post("/ref/languages/table", pl, **{"who-giant": "взлом"}).status_code in (302, 403) and "взлом" not in lt(), "игрок таблицу не сохраняет")
 r = post("/ref/languages/table", **{"who-giant": "великаны <Севера>", "script-giant": "руны", "script-" + lid: "когти"})
@@ -126,7 +126,7 @@ k = D.RACES_BY_ID[rid]
 ok(k["name"] == "Кобольд-горец" and k["speed"] == 30 and k["darkvision"] == 60 and k["asi"] == {"dex": 2, "str": -2}, "числа расы")
 ok(fixed("race:" + rid) == ["language:common", "language:" + lid], "раса выдаёт языки")
 ok(k["res"][0][1] == "Мольба о пощаде" and k["res"][0][3] == "short", "запас расы")
-ok("своё" in text(gm.get("/ref/races")) and "Своё Мастера" in text(gm.get("/ref/races/" + rid)), "в справочнике — метка «своё»")
+ok("своё" in text(gm.get("/ref/races")) and "</svg> Своё</span>" in text(gm.get("/ref/races/" + rid)), "в справочнике — метка «своё»")
 with A.app.test_request_context():
     cd = D.client_data()
 ok(any(r["id"] == rid for r in cd["races"]), "раса есть в конструкторе")

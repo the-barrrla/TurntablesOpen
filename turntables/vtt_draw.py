@@ -149,9 +149,9 @@ def install(a, K):
     def pin_props(f, c, role, old=None):
         p = dict(old or {"v": 1})
         if f.get("title") is not None:
-            p["title"] = " ".join(f.get("title").split())[:60]
+            p["title"] = " ".join(f.get("title").split())[:75]
         if f.get("note") is not None:
-            p["note"] = f.get("note").strip()[:400]
+            p["note"] = f.get("note").strip()[:500]
         if f.get("icon") in ICONS:
             p["icon"] = f.get("icon")
         if f.get("article") is not None:
@@ -188,7 +188,7 @@ def install(a, K):
             if got is None:
                 return K.fail("Не получилось прочитать рисунок.")
             t, geom = got
-            text = " ".join((f.get("text") or "").split())[:80]
+            text = " ".join((f.get("text") or "").split())[:100]
             if t == "text" and not text:
                 return K.fail("Напишите текст надписи.")
             old = [r["id"] for r in rows(mid, "draw") if 0 < (jload(r["props"]).get("exp") or 0) < time.time()]

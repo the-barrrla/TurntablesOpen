@@ -830,7 +830,7 @@ def clean_works(raw):
         if not isinstance(w, dict) or w.get("a") not in BY or not isinstance(w.get("p"), dict):
             continue
         done, all_ = int_in(w.get("done"), 0, 10 ** 5, 0), int_in(w.get("all"), 1, 10 ** 5, 1)
-        out.append({"id": int_in(w.get("id"), 1, 10 ** 9, 1), "a": w["a"], "n": str(w.get("n") or BY[w["a"]]["n"])[:120], "done": done, "all": all_,
+        out.append({"id": int_in(w.get("id"), 1, 10 ** 9, 1), "a": w["a"], "n": str(w.get("n") or BY[w["a"]]["n"])[:150], "done": done, "all": all_,
                     "mode": str(w.get("mode") or "")[:8], "p": {str(k)[:12]: v for k, v in list(w["p"].items())[:12] if isinstance(v, (str, int, bool))},
                     "secret": bool(w.get("secret"))})
         if w.get("cal") is not None and int_in(w["cal"], 0, done, done) < done:

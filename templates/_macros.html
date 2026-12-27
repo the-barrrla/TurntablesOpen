@@ -9,9 +9,19 @@
 <div class="{{ cls }} silhouette"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="23" r="12"/><path d="M8 64c1-15 11-23 24-23s23 8 24 23z"/></svg><span>?</span></div>
 {%- endmacro %}
 
+{# форма края портрета НПС: выбранная Мастером или клякса по номеру #}
+{% macro npc_pm(n) -%}
+pm-{{ n.portrait_mask if n.portrait_mask is defined and n.portrait_mask is not none and n.portrait_mask >= 0 else (n.id or 0)|int % 40 }}
+{%- endmacro %}
+
 {% macro npc_avatar(n, cls='charcard-avatar') -%}
-{% set mk = ' pm-' ~ ((n.id or 0)|int % 40) %}
+{% set mk = ' ' ~ npc_pm(n) %}
 {% if n.portrait %}<img class="{{ cls }}{{ mk }}{{ ' gm-hidden' if not n.portrait_shown }}" src="{{ url_for('portrait_file', name=n.portrait) }}" alt="" loading="lazy">{% else %}{{ silhouette(cls ~ mk) }}{% endif %}
+{%- endmacro %}
+
+{# там, где портрет НПС — круг, плитка или квадрат: если выбрана рамка, на том же месте рамка с ободом, иначе всё как было #}
+{% macro npc_framed(n, cls) -%}
+{% if n.portrait_mask|default(-1, true) >= 100 %}<span class="{{ cls }} pframe npc-framed">{{ npc_avatar(n, 'npf') }}</span>{% else %}{{ npc_avatar(n, cls) }}{% endif %}
 {%- endmacro %}
 
 {% macro val(f) -%}
@@ -190,7 +200,7 @@
           <summary><h4 class="hsum">{{ 'Итоги кампании' if c.row.status == 'finished' else 'Кратко о кампании' }}</h4></summary>
           <div class="recap-body">
             {% if c.summary_html %}<div class="wiki">{{ c.summary_html }}</div>{% else %}<p class="muted placeholder">{{ 'Итоги кампании пока не написаны.' if c.row.status == 'finished' else 'Краткое описание кампании пока не написано.' }}</p>{% endif %}
-            {% if is_admin %}<a class="small rc-edit" href="{{ url_for('campaign_edit', cid=c.row.id) }}">✎ Редактировать</a>{% endif %}
+            {% if is_admin %}<a class="small rc-edit" href="{{ url_for('campaign_edit', cid=c.row.id) }}">{{ icon('u-edit') }} Изменить</a>{% endif %}
           </div>
         </details>
         {% endif %}
@@ -228,7 +238,7 @@
               {% else %}{{ player_list(hs) }}{% endif %}
             {% endif %}
             {% if s.row.number in stat_nums %}<p class="small"><a href="{{ url_for('campaign_stats', cid=c.row.id, session=s.row.number) }}">{{ icon('u-dice') }} Статистика сессии {{ s.row.number }}: урон, криты, броски <span aria-hidden="true">→</span></a></p>{% endif %}
-            {% if is_admin %}<a class="small rc-edit" href="{{ url_for('session_edit', cid=c.row.id, sid=s.row.id) }}">✎ Редактировать</a>{% endif %}
+            {% if is_admin %}<a class="small rc-edit" href="{{ url_for('session_edit', cid=c.row.id, sid=s.row.id) }}">{{ icon('u-edit') }} Изменить</a>{% endif %}
             {{ note_box('session', s.row.id, compact=True) }}
           </div>
         </details>

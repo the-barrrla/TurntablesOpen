@@ -232,19 +232,19 @@ def install(a):
         db, ids = get_db(), []
         have = {r[0] for r in db.execute("SELECT id FROM map_people WHERE map_id = ? AND place_id = ?", (mid, pid))}
         for i, q in enumerate(items[:MAX_FOLK] if isinstance(items, list) else []):
-            name = line(q.get("name"), 80) if isinstance(q, dict) else ""
+            name = line(q.get("name"), 100) if isinstance(q, dict) else ""
             if not name:
                 ids.append(0)
                 continue
-            vals = (name, line(q.get("who"), 120), int(bool(q.get("hidden", 1))), i)
+            vals = (name, line(q.get("who"), 150), int(bool(q.get("hidden", 1))), i)
             k = q.get("id")
             if k in have:
                 db.execute("UPDATE map_people SET name = ?, who = ?, hidden = ?, sort = ? WHERE id = ?", vals + (k,))
                 if q.get("re"):                                    # слух поправили в редакторе; иначе он там мог устареть
-                    db.execute("UPDATE map_people SET rumor = ?, truth = ?, told = CASE WHEN rumor = ? THEN told ELSE '' END WHERE id = ?", (line(q.get("rumor"), 300), int(bool(q.get("truth", 1))), line(q.get("rumor"), 300), k))
+                    db.execute("UPDATE map_people SET rumor = ?, truth = ?, told = CASE WHEN rumor = ? THEN told ELSE '' END WHERE id = ?", (line(q.get("rumor"), 360), int(bool(q.get("truth", 1))), line(q.get("rumor"), 360), k))
             else:
                 npc = db.execute("SELECT id FROM npcs WHERE id = ? AND campaign_id = (SELECT campaign_id FROM campaign_maps WHERE id = ?)", (q.get("npc") if isinstance(q.get("npc"), int) else 0, mid)).fetchone()
-                k = db.execute("INSERT INTO map_people (map_id, place_id, name, who, hidden, sort, npc_id, rumor, truth) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (mid, pid) + vals + (npc[0] if npc else None, line(q.get("rumor"), 300), int(bool(q.get("truth", 1))))).lastrowid      # вернули отменой — карточка НПС та же
+                k = db.execute("INSERT INTO map_people (map_id, place_id, name, who, hidden, sort, npc_id, rumor, truth) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (mid, pid) + vals + (npc[0] if npc else None, line(q.get("rumor"), 360), int(bool(q.get("truth", 1))))).lastrowid      # вернули отменой — карточка НПС та же
                 born.append((q.get("id"), k, "rumor" in q))
             ids.append(k)
         for k in have - set(ids):
@@ -264,8 +264,8 @@ def install(a):
                 continue
             house = p.get("house") if spot and p.get("house") in TF.KINDS else "house" if spot else ""
             kind = p.get("kind") if p.get("kind") in a.MAP_KINDS else "poi"
-            vals = (x, y, line(p.get("title"), 80) or (TF.KINDS[house][0] if spot else a.MAP_KINDS[kind][0]), kind, line(p.get("article"), 200), block(p.get("note"), 500), int(bool(p.get("hidden"))),
-                    spot, house, goal(m["campaign_id"], p.get("goto")), block(p.get("secret"), 1000), TL.clean(p.get("hours")) if spot else "")
+            vals = (x, y, line(p.get("title"), 100) or (TF.KINDS[house][0] if spot else a.MAP_KINDS[kind][0]), kind, line(p.get("article"), 240), block(p.get("note"), 600), int(bool(p.get("hidden"))),
+                    spot, house, goal(m["campaign_id"], p.get("goto")), block(p.get("secret"), 1200), TL.clean(p.get("hours")) if spot else "")
             if pid not in have and lodged.get(spot) not in (None, *seen):          # дом заселили на экране «Карта», пока был открыт редактор
                 ids[pid] = pid = lodged[spot]
             if pid in have:
@@ -295,7 +295,7 @@ def install(a):
         except ValueError:
             places, known = [], []
         t.pop("veil", None)                      # скрыто ли название, знает таблица, а не файл города
-        return t, line(f.get("title"), 80) or "Новый город", f.get("style") if f.get("style") in STYLE else "color", places if isinstance(places, list) else [], known if isinstance(known, list) else []
+        return t, line(f.get("title"), 100) or "Новый город", f.get("style") if f.get("style") in STYLE else "color", places if isinstance(places, list) else [], known if isinstance(known, list) else []
 
     def set_scale(mid, t):
         db = get_db()

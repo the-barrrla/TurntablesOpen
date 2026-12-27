@@ -123,7 +123,7 @@
   </div>
   {% if not revision %}
   <div class="actions hero-actions acts-even">
-    {% if is_admin or ch.owner_id == current_user.id %}<a class="btn btn-small" href="{{ url_for('character_edit', cid=ch.id) }}"{% if lock %} data-tip="Герой согласован|всё, что вы измените, сначала увидит Мастер"{% endif %}>{{ icon('u-edit') }} {{ 'Предложить правку' if lock else 'Редактировать' }}</a>
+    {% if is_admin or ch.owner_id == current_user.id %}<a class="btn btn-small" href="{{ url_for('character_edit', cid=ch.id) }}"{% if lock %} data-tip="Герой согласован|всё, что вы измените, сначала увидит Мастер"{% endif %}>{{ icon('u-edit') }} {{ 'Предложить правку' if lock else 'Изменить' }}</a>
     <a class="btn btn-small btn-ghost" href="{{ url_for('character_print', cid=ch.id) }}" target="_blank" rel="noopener" data-tip="Лист для печати|можно сохранить в PDF">{{ icon('u-scroll') }} Печать</a>
     {% if ch.calc.spells %}<a class="btn btn-small btn-ghost" href="{{ url_for('character_spell_cards', cid=ch.id) }}" target="_blank" rel="noopener" data-tip="Карточки заклинаний|размером игральной карты, 9 на лист A4">{{ icon('u-spell') }} Карточки заклинаний</a>{% endif %}
     <a class="btn btn-small btn-ghost" href="{{ url_for('character_export', cid=ch.id, fmt='foundry') }}" download data-tip="Скачать для Foundry VTT|файл JSON для системы dnd5e: в Foundry — правой кнопкой по герою, «Import Data»">{{ icon('u-download') }} Для Foundry</a>
@@ -195,7 +195,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn" name="action" value="approve">✓ Согласовать</button>
       {% if ch.approval != 'rework' %}<details class="ap-rw"><summary class="btn btn-ghost btn-small">На переделку…</summary>
-        <input name="note" maxlength="400" placeholder="Что исправить (необязательно)" aria-label="Замечание">
+        <input name="note" maxlength="500" placeholder="Что исправить (необязательно)" aria-label="Замечание">
         <button class="btn btn-small btn-danger" name="action" value="rework">Вернуть игроку</button></details>{% endif %}
     </form>
     {% endif %}

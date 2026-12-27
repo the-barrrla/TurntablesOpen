@@ -195,8 +195,8 @@ def install(a):
             except (KeyError, TypeError, ValueError):
                 continue
             kind = p.get("kind") if p.get("kind") in a.MAP_KINDS else "poi"
-            vals = (x, y, text(p.get("title"), 80) or a.MAP_KINDS[kind][0], kind, text(p.get("article"), 200),
-                    text(p.get("note"), 500), int(bool(p.get("hidden"))), int(bool(p.get("cap"))), text(p.get("secret"), 1000))
+            vals = (x, y, text(p.get("title"), 100) or a.MAP_KINDS[kind][0], kind, text(p.get("article"), 240),
+                    text(p.get("note"), 600), int(bool(p.get("hidden"))), int(bool(p.get("cap"))), text(p.get("secret"), 1200))
             if pid in have:
                 db.execute("UPDATE map_places SET x = ?, y = ?, title = ?, kind = ?, article = ?, note = ?, hidden = ?, cap = ?, secret = ? WHERE id = ?", vals + (pid,))
             else:
@@ -251,7 +251,7 @@ def install(a):
             miles = min(100000.0, max(1.0, float(f.get("miles") or 640)))
         except ValueError:
             miles = 640.0
-        return raw, text(f.get("title"), 80) or "Новая карта", f.get("style") if f.get("style") in WD.STYLE else "color", miles, places, known
+        return raw, text(f.get("title"), 100) or "Новая карта", f.get("style") if f.get("style") in WD.STYLE else "color", miles, places, known
 
     def new_map(cid, raw, title, style, miles, places, parent=None, rel="", rel_name="", box="", opts=None):
         db = get_db()
@@ -328,7 +328,7 @@ def install(a):
         f, parent, rel = request.form, request.form.get("parent", type=int), request.form.get("rel") or ""
         if parent and (rel not in RELS or a.get_map(parent)["campaign_id"] != cid):
             parent = None
-        mid, ids = new_map(cid, raw, title, style, miles, places, parent, rel if parent else "", text(f.get("rel_name"), 60) if parent else "",
+        mid, ids = new_map(cid, raw, title, style, miles, places, parent, rel if parent else "", text(f.get("rel_name"), 75) if parent else "",
                            (f.get("box") or "")[:80] if parent else "")
         a.bump(cid)
         get_db().commit()

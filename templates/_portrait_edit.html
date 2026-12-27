@@ -1,0 +1,32 @@
+{# Портрет в форме правки героя и НПС: картинка с загрузкой, под ней «Кадр | Форма | удалить» и окно «Форма края» (40 клякс и рамки).
+   row — герой, НПС или None; drop — подпись для перетащенного файла. Поля формы: portrait, portrait_mask, portrait_delete, crop_*.
+   Скрипт — static/portrait-edit.js, подключать после блока. #}
+{% macro portrait_edit(row, drop, max_mb) %}
+<div class="cw-avatar" id="cw-avatar" data-has="{{ 1 if row and row.portrait else 0 }}" data-orig="{{ url_for('portrait_file', name=portrait_orig(row.portrait)) if row and row.portrait else '' }}" data-fallback="{{ url_for('portrait_file', name=row.portrait) if row and row.portrait else '' }}" data-crop-saved="{{ row.portrait_crop if row else '' }}" data-id="{{ row.id if row else 0 }}">
+  <label class="portrait-pick pframe" title="Портрет: JPG, PNG, WebP или GIF до {{ max_mb }} МБ">
+    {% if row and row.portrait %}<img id="portrait-preview" src="{{ url_for('portrait_file', name=row.portrait) }}" alt="">{% else %}<span id="portrait-preview" class="portrait-empty">{{ icon('u-portrait') }}<small>Загрузить портрет</small></span>{% endif %}
+    <span class="pp-cap">{{ icon('u-portrait') }} {{ 'Сменить' if row and row.portrait else 'Выбрать файл' }}</span>
+    <input type="file" name="portrait" data-drop-target="{{ drop }}|откроется кадрирование|u-user" id="f-portrait" accept="image/*" hidden data-crop data-crop-shapes data-crop-preview="#portrait-preview" data-max-mb="{{ max_mb }}">
+  </label>
+  <input type="hidden" name="portrait_mask" id="f-pmask" value="{{ row.portrait_mask if row else -1 }}">
+  <input type="hidden" name="portrait_delete" id="f-pdel" value="">
+  <div class="pseg cw-pseg" role="group" aria-label="Портрет" hidden>
+    <button type="button" class="pseg-btn" id="pa-crop" data-recrop="" data-crop-shapes data-crop-preview="#portrait-preview" title="Подвинуть и приблизить кадр">{{ icon('u-move') }}<span>Кадр</span></button>
+    <button type="button" class="pseg-btn" id="pa-shape" title="Выбрать форму края">{{ icon('u-shape') }}<span>Форма</span></button>
+    <button type="button" class="pseg-btn pseg-danger" id="pa-del" title="Удалить портрет" aria-label="Удалить портрет">{{ icon('u-trash') }}</button>
+  </div>
+  <template id="portrait-empty-tpl"><span id="portrait-preview" class="portrait-empty">{{ icon('u-portrait') }}<small>Загрузить портрет</small></span></template>
+  <dialog class="modal shape-dialog" id="shape-dialog" aria-labelledby="shape-title" closedby="any">
+    <div class="shape-head">
+      <div><h2 id="shape-title">Форма края</h2><p class="muted small">Клякса подобрана автоматически, можно выбрать другую или рамку.</p></div>
+      <button type="button" class="shape-x" data-close-dialog aria-label="Закрыть">×</button>
+    </div>
+    <div class="seg shape-tabs" role="group" aria-label="Кляксы или рамки">
+      <button type="button" data-shape-tab="blob" aria-pressed="true">Кляксы</button>
+      <button type="button" data-shape-tab="frame" aria-pressed="false">Рамки</button>
+    </div>
+    <div class="shape-grid" id="shape-grid" data-shape-set="blob" role="radiogroup" aria-label="Кляксы"></div>
+    <div class="shape-grid shape-frames" id="frame-grid" data-shape-set="frame" role="radiogroup" aria-label="Рамки" hidden></div>
+  </dialog>
+</div>
+{% endmacro %}

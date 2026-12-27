@@ -28,7 +28,7 @@
       <div class="seg radio-seg" role="radiogroup" aria-label="На сколько">{% for d in (-3, -2, -1, 1, 2, 3) %}<label><input type="radio" name="delta" value="{{ d }}"><span>{{ '−' if d < 0 else '+' }}{{ d|abs }}</span></label>{% endfor %}</div></div>
     {% if heroes %}<div class="fcn-f fcn-who"><label for="fcn-who">К кому</label><select id="fcn-who" name="who"><option value="">Ко всему отряду</option>{% for h in heroes %}<option value="{{ h.id }}">{{ h.name }}</option>{% endfor %}</select></div>{% endif %}
   </div>
-  <div class="fcn-f"><label for="fcn-why">Почему</label><input id="fcn-why" name="why" maxlength="200" placeholder="Отпустили пленного стражника"></div>
+  <div class="fcn-f"><label for="fcn-why">Почему</label><input id="fcn-why" name="why" maxlength="240" placeholder="Отпустили пленного стражника"></div>
   <div class="fcn-row fcn-send">
     <div class="fcn-f fcn-show"><span class="fcn-lab">Игроки увидят</span>
       <div class="seg radio-seg" role="radiogroup" aria-label="Игроки увидят">{% for k, n in shows.items() %}<label><input type="radio" name="show" value="{{ k }}"{{ ' checked' if k == 'all' }}><span>{{ n }}</span></label>{% endfor %}</div></div>
@@ -97,8 +97,8 @@
   <form data-fcn-form data-url="" autocomplete="off"><input type="hidden" name="action" value="plan"><input type="hidden" name="plan">
     <h2 id="fcn-plan-t" data-fcn-title>Новый план</h2>
     <div class="fcn-two">
-      <div class="fcn-f fcn-all"><label for="fcp-t">Чего добиваются</label><input id="fcp-t" name="title" maxlength="80" required placeholder="Вскрыть печать под храмом"></div>
-      <div class="fcn-f fcn-all"><label for="fcp-w">Что случится, когда круг замкнётся</label><input id="fcp-w" name="what" maxlength="160" placeholder="Мёртвые выходят из крипты"></div>
+      <div class="fcn-f fcn-all"><label for="fcp-t">Чего добиваются</label><input id="fcp-t" name="title" maxlength="100" required placeholder="Вскрыть печать под храмом"></div>
+      <div class="fcn-f fcn-all"><label for="fcp-w">Что случится, когда круг замкнётся</label><input id="fcp-w" name="what" maxlength="200" placeholder="Мёртвые выходят из крипты"></div>
       <div class="fcn-f"><span class="fcn-lab">Делений</span><div class="seg radio-seg" role="radiogroup" aria-label="Делений">{% for n in sizes %}<label><input type="radio" name="size" value="{{ n }}"{{ ' checked' if n == 6 }}><span>{{ n }}</span></label>{% endfor %}</div></div>
       <div class="fcn-f"><span class="fcn-lab">Отряд</span><label class="switch"><input type="checkbox" name="shown" value="1"><span class="slider"></span> Видит план и круг</label></div>
     </div>
@@ -124,7 +124,7 @@
     <h2 id="fcn-debt-t" data-fcn-title>Новый долг</h2>
     <div class="fcn-two">
       <div class="fcn-f fcn-all"><span class="fcn-lab">Кто должен</span><div class="seg radio-seg" role="radiogroup" aria-label="Кто должен">{% for k, n in sides.items() %}<label><input type="radio" name="side" value="{{ k }}"{{ ' checked' if k == 'they' }}><span>{{ n }}</span></label>{% endfor %}</div></div>
-      <div class="fcn-f fcn-all"><label for="fcd-w">Что именно</label><input id="fcd-w" name="what" maxlength="160" required placeholder="Одна услуга, без вопросов"></div>
+      <div class="fcn-f fcn-all"><label for="fcd-w">Что именно</label><input id="fcd-w" name="what" maxlength="200" required placeholder="Одна услуга, без вопросов"></div>
       <label class="switch fcn-all"><input type="checkbox" name="shown" value="1"><span class="slider"></span> Отряд видит</label>
     </div>
     <p class="fcn-err" role="alert"></p>

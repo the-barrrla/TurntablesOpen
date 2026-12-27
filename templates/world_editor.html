@@ -11,7 +11,7 @@
   <h1 class="sr-only">Редактор карт</h1>
   <header class="wm-top">
     <a class="icon-btn" href="{{ cfg.back }}" data-wm-back aria-label="К карте кампании" data-tip="К карте кампании">←</a>
-    <input class="wm-name" data-wm-name maxlength="80" value="{{ cfg.title }}" placeholder="Название карты" aria-label="Название карты" autocomplete="off">
+    <input class="wm-name" data-wm-name maxlength="100" value="{{ cfg.title }}" placeholder="Название карты" aria-label="Название карты" autocomplete="off">
     <span class="wm-state" data-wm-state role="status"></span>
     <button type="button" class="btn btn-small btn-ghost wm-style" data-wm-style aria-haspopup="dialog">{{ icon('u-palette') }} <span data-wm-style-t>Стиль</span></button>
     <button type="button" class="icon-btn" data-wm-undo aria-label="Отменить" data-tip="Отменить (Ctrl+Z)" disabled>{{ icon('u-undo') }}</button>
@@ -61,7 +61,7 @@
     </div>
     <div class="wm-tiles" role="radiogroup" aria-labelledby="wm-start-t" data-wm-forms></div>
     <div class="wm-start-fields">
-      <label>Название <input name="title" maxlength="80" autocomplete="off" data-wm-start-title></label>
+      <label>Название <input name="title" maxlength="100" autocomplete="off" data-wm-start-title></label>
       <label>Ширина карты, миль <input name="miles" inputmode="decimal" maxlength="7" value="640" data-wm-start-miles></label>
     </div>
     <p class="wm-err" data-wm-start-err role="alert" hidden></p>

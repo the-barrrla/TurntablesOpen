@@ -258,7 +258,7 @@ def install(a):
                 f = fac.book(m["campaign_id"]).get(form.get("owner", type=int))
                 if f is None:
                     return {"ok": False, "error": "Выберите фракцию."}, 400
-                title, hidden = words(form.get("title"), 80), int(bool(form.get("hidden")))
+                title, hidden = words(form.get("title"), 100), int(bool(form.get("hidden")))
                 if act == "add":
                     if db.execute("SELECT COUNT(*) FROM faction_lands WHERE map_id = ?", (mid,)).fetchone()[0] >= MAX_LANDS:
                         return {"ok": False, "error": f"На карте уже {MAX_LANDS} земель. Удалите лишние."}, 400

@@ -75,7 +75,7 @@
       return (j.monsters || j.items || j).map(function (m) {
         var name = String(m.name || m.v || ''), mine = / ★$/.test(name);
         return {v: name.replace(/ ★$/, ''), a: m.en ? [m.en] : [], ref: m.ref || '', mine: mine,
-                note: [mine ? 'ваше' : '', m.cr !== undefined && m.cr !== '' ? 'опасность ' + m.cr : '', m.hp ? 'хиты ' + m.hp : '', m.ac ? 'КД ' + m.ac : ''].filter(Boolean).join(' · ')};
+                note: [mine ? 'своё' : '', m.cr !== undefined && m.cr !== '' ? 'опасность ' + m.cr : '', m.hp ? 'хиты ' + m.hp : '', m.ac ? 'КД ' + m.ac : ''].filter(Boolean).join(' · ')};
       });
     }).catch(function () { delete srcs[url]; return []; });
     return srcs[url];

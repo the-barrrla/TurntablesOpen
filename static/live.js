@@ -244,7 +244,7 @@
       if (f.dataset.autoHp && m.hp != null && !typed) std.checked = true;
       if (m.hp != null) delete f.dataset.autoHp;
     } else {
-      info.textContent = v ? 'Такого нет в бестиарии. Будет свой враг, впишите хиты.' : 'Выберите из бестиария (★ отмечены ваши) или впишите своё название.';
+      info.textContent = v ? 'Такого нет в бестиарии. Будет свой враг, впишите хиты.' : 'Выберите из бестиария (ваши — с меткой «своё») или впишите своё название.';
       stdLabel.textContent = 'Стандартные хиты';
       std.disabled = true;
       if (std.checked) f.dataset.autoHp = 1;

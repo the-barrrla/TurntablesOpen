@@ -41,7 +41,7 @@
     {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
     <input type="hidden" name="pick" value="{{ picked.i }}">
     <label class="gn-f"><span>Название</span>
-      <input type="text" name="name" value="{{ picked.text }}" maxlength="80" class="gn-wide gn-text" id="gn-place-name" autocomplete="off">
+      <input type="text" name="name" value="{{ picked.text }}" maxlength="100" class="gn-wide gn-text" id="gn-place-name" autocomplete="off">
       <small class="muted">Можно поправить: так и скопируется, и сохранится.</small></label>
     <div class="gn-acts">
       <button type="button" class="btn btn-primary" data-gn-copy="gn-place-name">{{ icon('u-copy') }} Скопировать</button>

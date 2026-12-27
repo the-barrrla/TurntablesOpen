@@ -4,7 +4,7 @@
 <div class="section-head">
   <h1>{{ icon('u-book') }} Бестиарий</h1>
   <a class="btn btn-small btn-ghost" href="{{ url_for('bestiary_print') }}" target="_blank" rel="noopener" data-tip="Печать статблоков|врагов идущего боя, каждое существо один раз">{{ icon('u-scroll') }} Статблоки боя</a>
-  <a class="btn btn-small" href="{{ url_for('bestiary_edit') }}">+ Свой враг</a>
+  <a class="btn btn-small" href="{{ url_for('bestiary_edit') }}">{{ icon('u-plus') }} Свой враг</a>
 </div>
 <p class="muted small tip-line">Готовых существ: {{ total }}, и ваши собственные враги. Шаблоны драконов: <a href="{{ url_for('bestiary_template', tid='dracolich') }}">драколич</a>, <a href="{{ url_for('bestiary_template', tid='shadow') }}">теневой дракон</a>. <span class="help-wrap"><button type="button" class="help-q" aria-label="Подробнее" aria-expanded="false">?</button><span class="help-pop" role="note" hidden>В бой враги добавляются в блоке «Бой» на вкладке «Отряд», со стандартными или своими хитами.</span></span></p>
 {% set cr_lo, cr_hi = args.get('cr_min', ''), args.get('cr_max', '') %}
@@ -58,7 +58,7 @@
 
 {% if customs %}
 <section class="bf-sec" data-bf-sec{{ ' hidden' if not n_customs }}>
-<h2>Мои враги <span class="muted small" data-bf-sn>{{ n_customs }}</span></h2>
+<h2>Свои враги <span class="muted small" data-bf-sn>{{ n_customs }}</span></h2>
 <div class="mon-list">{% for m in customs %}{{ mrow(m) }}{% endfor %}</div>
 </section>
 {% endif %}
@@ -72,7 +72,7 @@
   {{ sc.magnifier() }}
   <h2 class="e2-title">Таких существ нет</h2>
   <p>Попробуйте другое название или снимите часть фильтров.</p>
-  <p><button type="button" class="btn btn-ghost" data-bf-reset>Сбросить фильтры</button> <a class="btn" href="{{ url_for('bestiary_edit') }}">+ Свой враг</a></p>
+  <p><button type="button" class="btn btn-ghost" data-bf-reset>Сбросить фильтры</button> <a class="btn" href="{{ url_for('bestiary_edit') }}">{{ icon('u-plus') }} Свой враг</a></p>
 </div>
 <script>
 (function () {

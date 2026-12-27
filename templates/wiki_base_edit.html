@@ -10,7 +10,7 @@
   {% if art %}<input type="hidden" name="base" value="{{ art.updated_at }}">{% endif %}
   <div class="row">
     <label class="grow">Название <input name="title" maxlength="120" value="{{ form.title }}"{{ ' autofocus' if not art }}></label>
-    <label>Раздел <input name="category" list="bse-cats" value="{{ form.category }}" placeholder="напр. Фракции и NPC"></label>
+    <label>Раздел <input name="category" maxlength="120" list="bse-cats" value="{{ form.category }}" placeholder="напр. Фракции и NPC"></label>
     <datalist id="bse-cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
   </div>
   <label class="switch sw-line"><input type="checkbox" name="is_secret" value="1" {{ 'checked' if form.is_secret }}><span class="slider"></span> Скрыта от игроков</label>

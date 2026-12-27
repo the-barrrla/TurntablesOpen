@@ -38,8 +38,8 @@
       <form method="post" action="{{ url_for('journal_new', cid=c.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {{ kind_seg('kind', kinds, 'quest') }}
-        <label>Что это <input name="title" maxlength="160" required placeholder="Найти пропавшего барона, кто подбросил записку…"></label>
-        <label>Подробности <span class="muted small">(необязательно; можно Markdown и [[ссылки на вики]])</span><textarea name="body" rows="3"></textarea></label>
+        <label>Что это <input name="title" maxlength="200" required placeholder="Найти пропавшего барона, кто подбросил записку…"></label>
+        <label>Подробности <span class="muted small">(необязательно; можно Markdown и [[ссылки на вики]])</span><textarea name="body" rows="3" maxlength="10000"></textarea></label>
         <div class="row"><button class="btn">Добавить</button><span class="muted small">Подпишется как: {{ me }}</span></div>
       </form>
     </details>
@@ -58,12 +58,12 @@
         <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
           <button class="linkbtn jn-act" name="action" value="pin" aria-pressed="{{ 'true' if t.pinned else 'false' }}" title="{{ 'Открепить' if t.pinned else 'Закрепить наверху' }}">{{ icon('u-pin') }}</button></form>
-        <details class="jt-edit"><summary class="jn-act" title="Править запись">{{ icon('u-edit') }}</summary>
+        <details class="jt-edit"><summary class="jn-act" title="Изменить запись">{{ icon('u-edit') }}</summary>
           <form method="post" action="{{ url_for('journal_thread', tid=t.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
             {{ kind_seg('kind', kinds, t.kind) }}
-            <label>Что это <input name="title" maxlength="160" value="{{ t.title }}" required></label>
-            <label>Подробности <textarea name="body" rows="3">{{ t.body }}</textarea></label>
+            <label>Что это <input name="title" maxlength="200" value="{{ t.title }}" required></label>
+            <label>Подробности <textarea name="body" rows="3" maxlength="10000">{{ t.body }}</textarea></label>
             <button class="btn btn-small" name="action" value="edit">Сохранить</button>
           </form></details>
         {% if not t.delete_req %}
@@ -103,11 +103,11 @@
               {% if n.mine or is_admin %}<form method="post" action="{{ url_for('journal_note', nid=n.id) }}" class="inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
                 <button class="linkbtn jn-act" name="action" value="visibility" title="{{ 'Показать эту запись всему отряду' if n.private else 'Скрыть: видеть будете только вы и Мастер' }}">{{ icon('u-eye') if n.private else icon('u-lock') }}</button></form>{% endif %}
-              <details class="jn-edit"><summary class="jn-act" title="Править">{{ icon('u-edit') }}</summary>
+              <details class="jn-edit"><summary class="jn-act" title="Изменить">{{ icon('u-edit') }}</summary>
                 <form method="post" action="{{ url_for('journal_note', nid=n.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
                   {{ kind_seg('kind', note_kinds, n.kind) }}
-                  <textarea name="text" rows="3" required>{{ n.text }}</textarea>
+                  <textarea name="text" rows="3" maxlength="5000" required>{{ n.text }}</textarea>
                   <button class="btn btn-small" name="action" value="edit">Сохранить</button>
                 </form></details>
               {% if not n.delete_req %}<form method="post" action="{{ url_for('journal_note', nid=n.id) }}" class="inline"
@@ -124,7 +124,7 @@
       <form method="post" action="{{ url_for('journal_note_new', tid=t.id) }}" class="jt-add">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="f_status" value="{{ f_status }}">
         {{ kind_seg('kind', note_kinds, 'note') }}
-        <div class="jt-add-row"><textarea name="text" rows="1" required placeholder="Заметка, идея, теория, предложение…"></textarea><button class="btn btn-small">Добавить</button></div>
+        <div class="jt-add-row"><textarea name="text" rows="1" maxlength="5000" required placeholder="Заметка, идея, теория, предложение…"></textarea><button class="btn btn-small">Добавить</button></div>
         <label class="switch sw-line small jt-public"><input type="checkbox" name="public" value="1"><span class="slider"></span> Показать всему отряду <span class="muted">(иначе видите только вы{{ '' if is_admin else ' и Мастер' }})</span></label>
       </form>
 

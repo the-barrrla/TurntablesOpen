@@ -152,8 +152,8 @@ def install(a):
         good = []
         for t in items if isinstance(items, list) else []:
             if isinstance(t, dict) and t.get("kind") in T.TIES and ids.get(t.get("a")) and ids.get(t.get("b")) and t["a"] != t["b"]:
-                good.append({"a": ids[t["a"]], "b": ids[t["b"]], "kind": t["kind"], "note": TM.line(t.get("note"), 120)})
-        tie_in(mid, good[:500])
+                good.append({"a": ids[t["a"]], "b": ids[t["b"]], "kind": t["kind"], "note": TM.line(t.get("note"), 150)})
+        tie_in(mid, good[:600])
 
     a.town_seed, a.town_ties, a.town_reborn, a.town_bring = seed, ties, reborn, bring
 
@@ -218,7 +218,7 @@ def install(a):
             one, two, kind = f.get("a", type=int), f.get("b", type=int), f.get("k")
             if one not in everyone or two not in everyone or one == two or kind not in T.TIES:
                 return {"ok": False, "error": "Выберите двух разных жильцов."}, 400
-            vals = (one, two, kind, TM.line(f.get("note"), 120))
+            vals = (one, two, kind, TM.line(f.get("note"), 150))
             if k and db.execute("UPDATE map_ties SET a = ?, b = ?, kind = ?, note = ? WHERE id = ? AND map_id = ?", vals + (k, mid)).rowcount == 0:
                 return {"ok": False, "error": "Этой связи уже нет."}, 404
             if not k:

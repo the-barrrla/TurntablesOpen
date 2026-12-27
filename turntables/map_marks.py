@@ -41,7 +41,7 @@ def install(a):
             abort(404)
         if request.method == "POST":
             f, act = request.form, request.form.get("action")
-            text, scope = (f.get("text") or "").strip()[:300], "me" if f.get("scope") == "me" else "all"
+            text, scope = (f.get("text") or "").strip()[:360], "me" if f.get("scope") == "me" else "all"
             row = db.execute("SELECT * FROM map_marks WHERE id = ? AND map_id = ?", (f.get("id", type=int), mid)).fetchone()
             if act == "add":
                 x, y = f.get("x", -1.0, float), f.get("y", -1.0, float)

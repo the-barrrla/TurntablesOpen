@@ -3,7 +3,7 @@
 {% if rows %}
 <ul class="aff-items">
   {% for r in rows %}
-  <li><div><h3>{{ r.p.name }}{% if r.p.own %} <span class="aff-tag seen">{{ icon('u-edit') }} свой</span>{% endif %}</h3>
+  <li><div><h3>{{ r.p.name }}{% if r.p.own %} <span class="aff-tag seen">{{ icon('u-quill') }} своё</span>{% endif %}</h3>
     <p class="aff-note-s"><b>{{ r.save }}.</b> {{ r.p.text or r.brief }}</p><p class="aff-note-s">{{ r.kind[0]|upper }}{{ r.kind[1:] }}{% if r.p.price %}, {{ r.p.price }} зм{% endif %}.</p></div>
     <div class="aff-acts">{% if r.p.own %}<button type="button" class="btn btn-small btn-ghost" data-aff-go="own-psn:{{ r.p.own }}">Изменить</button>{% endif %}<button type="button" class="btn btn-small btn-ghost" data-aff-go="give:{{ r.p.id }}">Выдать</button><button type="button" class="btn btn-small btn-ghost" data-aff-go="psn:{{ r.p.id }}">Отравить</button></div></li>
   {% endfor %}

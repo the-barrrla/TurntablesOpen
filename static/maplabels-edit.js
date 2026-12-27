@@ -153,7 +153,7 @@
     panel = document.createElement('section');
     panel.className = 'ml-panel'; panel.setAttribute('aria-label', 'Надпись');
     panel.innerHTML = `<div class="ml-in"><div class="ml-col">
-      <label class="ml-l">Текст <input maxlength="80" data-k="t" autocomplete="off" placeholder="Северные горы"></label>
+      <label class="ml-l">Текст <input maxlength="100" data-k="t" autocomplete="off" placeholder="Северные горы"></label>
       <div class="ml-kinds" role="group" aria-label="Готовый вид">${KINDS.map(([t, o], i) => `<button type="button" data-kind="${i}" style="font-family: ${esc(MapFonts.stack(o.f))}; color: ${o.c}; background: ${o.h}; font-weight: ${o.w ? 700 : 400};${o.i ? ' font-style: italic;' : ''}">${t}</button>`).join('')}</div>
       <div class="ml-l"><span id="ml-font">Шрифт</span><button type="button" class="ml-font" data-font aria-labelledby="ml-font ml-font-n"><b id="ml-font-n"></b>${ic('u-chev-r')}</button></div><p class="ml-lack" role="status" hidden></p>
       <div class="seg ml-bi" role="group" aria-label="Начертание"><button type="button" data-t="w"><b>Жирный</b></button><button type="button" data-t="i"><i>Курсив</i></button></div></div>

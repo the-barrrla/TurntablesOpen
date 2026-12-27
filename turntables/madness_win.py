@@ -115,7 +115,7 @@ def install(a):
         row = now_row(x) if x and rid == "now" else next((e for e in mad["rows"](kind) if e["id"] == rid), None)
         if row is None:
             return "Выберите строку."
-        said = words(f.get(f"words_{kind}"), 300)
+        said = words(f.get(f"words_{kind}"), 360)
         if kind != "forever":
             return row, row["name"], said if f"words_{kind}" in f else row["see"]
         head, _, tail = said.strip(" «»").partition(". ") if said else (row["name"], "", row["see"])
@@ -137,7 +137,7 @@ def install(a):
         ch = a.aff_hero(cid, f.get("hero"))
         if ch is None:
             return fail("Выберите, кому.")
-        src, snap = words(f.get("src"), 120), a.Snapshot()
+        src, snap = words(f.get("src"), 150), a.Snapshot()
         r, h = a.gm_hint_take(to_int(f.get("hid")) or 0, "madroll")
         if f.get("do") == "ask":
             if not ch["owner_id"]:
@@ -337,7 +337,7 @@ def install(a):
         people = [p for p in horror_heroes(cid) if str(p["ch"]["id"]) in f.getlist("hero")]
         if not people or dc is None or not 1 <= dc <= 40:
             return fail("Отметьте, кому, и поставьте сложность.")
-        aim, note = f.get("fail") if f.get("fail") in ("short", "long") else "", words(f.get("note"), 200)
+        aim, note = f.get("fail") if f.get("fail") in ("short", "long") else "", words(f.get("note"), 240)
         rid = a.aff_ask(cid, people, "cha", dc, {"act": "horror", "dc": dc, "fail": aim, "what": note.split(". ")[0].rstrip(".")[:80]}, note=note, hide=False)
         get_db().commit()
         return {"ok": True, "aff": f"save:{rid}"} if request.headers.get("X-Requested-With") == "fetch" else redirect(url_for("party", cid=cid))

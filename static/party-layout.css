@@ -47,6 +47,8 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
   -webkit-mask:var(--pmask) center/100% 100% no-repeat,linear-gradient(to right,#000 75%,transparent 100%);-webkit-mask-composite:source-in;
   mask:var(--pmask) center/100% 100% no-repeat,linear-gradient(to right,#000 75%,transparent 100%);mask-composite:intersect}
 .party-page .party-portrait>img.mini-avatar {background:transparent}
+/* у рамки (формы 100 и дальше) край жёсткий: без затухания вправо */
+.party-page .party-portrait>.mini-avatar[class*="pm-10"]:not(.pm-10) {-webkit-mask:var(--pmask) center/100% 100% no-repeat;mask:var(--pmask) center/100% 100% no-repeat}
 /* кружок уровня (10.2): крупнее; цифра по центру при любом шрифте — цифры одной высоты (lining), строка 1, а где браузер умеет — обрезка выносных элементов (text-box) */
 .party-level {position:absolute;bottom:.12em;left:.45em;display:grid;place-items:center;width:2.1em;height:2.1em;border-radius:50%;padding:0;background:var(--bg2);color:var(--accent2);border:1px solid var(--party-edge);box-shadow:0 0 0 .15em var(--bg2);font:700 var(--fs-sm)/1 var(--font-ui);font-variant-numeric:lining-nums tabular-nums;text-box:trim-both cap alphabetic}
 .party-page .member-tile .mt-body {min-width:0;margin-left:0;padding:.58em .6em .58em .35em}
@@ -373,6 +375,7 @@ button.party-crest:focus-visible {outline:var(--focus-w) solid var(--focus);outl
 .party-page .scene-npc b {font:700 var(--fs-sm)/1.15 var(--font-head);overflow-wrap:anywhere}
 .party-page .scene-npc small { color:var(--muted); font:400 var(--fs-2xs)/1.2 var(--font-ui); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 .party-page .scene-npc.unlisted .scene-ring {opacity:.6;background:repeating-conic-gradient(var(--muted) 0 8deg,transparent 8deg 16deg)}
+.party-page .scene-npc .scene-ring:has(>.npc-framed) {grid-template:100%/100%;padding:0;border-radius:0;background:none}
 .party-page .scene-add .scene-ring {background:none;border:1.5px dashed color-mix(in srgb,var(--blue) 50%,var(--border));color:var(--blue);font-size:var(--fs-2xl);font-family:var(--font-ui)}
 .party-page .scene-add b {color:var(--blue);font-family:var(--font-ui);font-weight:600}
 .party-page .scene-empty {margin:0 0 .4em;text-align:center;color:color-mix(in srgb,var(--blue) 30%,var(--muted));font:400 var(--fs-md)/1.4 var(--font-ui)}

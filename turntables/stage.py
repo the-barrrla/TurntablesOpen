@@ -78,7 +78,7 @@ def guess_place(label):
 
 def bare(name):
     """«Гоблин 2» → «Гоблин»: на экран выходит один, без номера."""
-    return re.sub(r"\s+\d+$", "", clean(str(name or "").replace("★", ""), 80))
+    return re.sub(r"\s+\d+$", "", clean(str(name or "").replace("★", ""), 100))
 
 
 HER, ITS = ("нежить", "аберрация", "фея", "слизь"), ("чудовище", "исчадие", "растение")
@@ -88,11 +88,11 @@ def titled(m):
     """Строка под именем: «Огромный дракон», «Средняя нежить», «Громадное чудовище». Мировоззрение и подвид игрокам не выдаём."""
     if not m:
         return ""
-    kind, size = clean(re.sub(r"[(,].*", "", m.get("type") or ""), 60), m.get("size") or ""
+    kind, size = clean(re.sub(r"[(,].*", "", m.get("type") or ""), 75), m.get("size") or ""
     word = kind.lower().split(" ")[0]
     if word in HER or word in ITS:
         size = re.sub(r"(ый|ий|ой)$", lambda e: ("яя" if size.endswith("ний") else "ая") if word in HER else ("ее" if size.endswith("ний") else "ое"), size)
-    return clean(f"{size} {kind}", 80).capitalize()
+    return clean(f"{size} {kind}", 100).capitalize()
 
 
 def install(a):
@@ -142,7 +142,7 @@ def install(a):
     # ---------------- появление врага ----------------
     def find(who):
         """Существо по ссылке «srd:goblin» или по имени из поля."""
-        who = clean(str(who or "").replace("★", ""), 120)
+        who = clean(str(who or "").replace("★", ""), 150)
         if not who:
             return None
         m = bestiary.get(who, get_db())
@@ -175,7 +175,7 @@ def install(a):
 
     def foe_data(cid, f):
         m = find(f.get("ref") or f.get("who"))
-        name = clean(f.get("name"), 80) or (bare(m["name"]) if m else "")
+        name = clean(f.get("name"), 100) or (bare(m["name"]) if m else "")
         if not name:
             return None, "Выберите существо или впишите имя."
         base = look_for(m)
@@ -204,7 +204,7 @@ def install(a):
         r = get_db().execute("SELECT p.label FROM map_path p JOIN campaign_maps m ON m.id = p.map_id WHERE m.campaign_id = ? AND m.published = 1 AND p.label != ''"
                              " ORDER BY p.id DESC LIMIT 1", (cid,)).fetchone()
         clock = a.world_clock(a.get_campaign(cid))
-        name = clean(r["label"], 80) if r else ""
+        name = clean(r["label"], 100) if r else ""
         return {"name": name, "sub": clock["date"] if clock else "", "view": guess_place(name) if name else "arr-city"}
 
     # ---------------- часы беды ----------------
@@ -263,7 +263,7 @@ def install(a):
         if kind == "foe":
             return foe_data(cid, f)
         if kind == "arrive":
-            name = clean(f.get("name"), 80)
+            name = clean(f.get("name"), 100)
             view = f.get("view") if f.get("view") in dict(PLACES) else guess_place(name)
             return ({"name": name, "sub": clean(f.get("sub"), 90), "view": view, "n": heroes_n(cid)}, None) if name else (None, "Впишите название места.")
         if kind == "timer":
@@ -340,7 +340,7 @@ def install(a):
                 return wake(cid)
             return None
         if action == "fallen_add":
-            name = clean(f.get("name"), 60)
+            name = clean(f.get("name"), 75)
             if not name:
                 return "Впишите имя."
             db.execute("INSERT INTO fallen_names (campaign_id, name, note) VALUES (?, ?, ?)", (cid, name, clean(f.get("note"), 90)))
@@ -377,7 +377,7 @@ def install(a):
         ctx = {"foe": None}
         if scene == "foe":
             foes = fight_foes(cid)
-            who, name = req.args.get("who"), clean(req.args.get("name"), 80)
+            who, name = req.args.get("who"), clean(req.args.get("name"), 100)
             if not who and not name and foes:
                 who, name = foes[0]["ref"], foes[0]["name"]
             ctx = {"foe": foe_card(find(who), name), "foes": foes, "looks": foe_looks.LOOKS, "places": foe_looks.PLACES, "hues": foe_looks.HUES, "eyes": foe_looks.EYES}
@@ -415,7 +415,7 @@ def install(a):
         """Поля «Появления» для выбранного существа."""
         a.get_campaign(cid)
         m = find(a.request.args.get("who"))
-        return {"ok": bool(m), "foe": foe_card(m, clean(a.request.args.get("name"), 80)) if m else None}
+        return {"ok": bool(m), "foe": foe_card(m, clean(a.request.args.get("name"), 100)) if m else None}
 
     @app.route("/campaign/<int:cid>/stage/now")
     @a.admin_required

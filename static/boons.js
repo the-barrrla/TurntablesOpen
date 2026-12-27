@@ -94,13 +94,13 @@
   /* ================= свой дар ================= */
   function own(id) {
     const D = data(), b = id ? D.book.find(x => x.own === id) : null, s = (b && b.spec) || {kind: 'blessing', icon: 'u-sun', parts: []}, P = {}; D.parts.forEach(p => { P[p[0]] = p; });
-    const d = dialog('', `<form autocomplete="off"><div class="bn-dlg-head"><i class="bn-ic" aria-hidden="true">${ic(s.icon)}</i><h2 id="bn-dlg-t">${b ? 'Свой дар' : 'Новый дар'}</h2></div>
+    const d = dialog('', `<form autocomplete="off"><div class="bn-dlg-head"><i class="bn-ic" aria-hidden="true">${ic(s.icon)}</i><h2 id="bn-dlg-t">${b ? 'Изменить дар' : 'Свой дар'}</h2></div>
       <div class="bn-dlg-b">${inp('name', 'Название', s.name, 'maxlength="60" required')}${seg('kind', 'Вид', D.kinds, s.kind)}
         <div class="bn-f"><span class="bn-lab">Значок</span><div class="bn-icons" role="radiogroup" aria-label="Значок">${D.icons.map((n, i) => `<label><input type="radio" name="icon" value="${n}" aria-label="Значок ${i + 1}"${n === s.icon ? ' checked' : ''}>${ic(n)}</label>`).join('')}</div></div>
         <div class="bn-f"><span class="bn-lab">Что даёт</span><div class="bn-parts"></div></div>
         ${sel('add', 'Добавить часть', D.parts.map(p => [p[0], p[1]]), '', 'Выберите')}
         <div class="bn-2">${inp('uses', 'Сколько раз', s.uses ? s.uses[0] : '', 'type="number" min="1" max="20" inputmode="numeric" placeholder="Без счёта"')}<div data-back>${sel('reset', 'Возвращаются', D.resets, s.uses ? s.uses[1] : 'long')}</div></div>
-        <div class="bn-f"><label for="bn-own-text">Что ещё, словами</label><textarea id="bn-own-text" data-n="text" rows="2" maxlength="600">${esc(s.text)}</textarea></div>
+        <div class="bn-f"><label for="bn-own-text">Что ещё, словами</label><textarea id="bn-own-text" data-n="text" rows="2" maxlength="750">${esc(s.text)}</textarea></div>
         <p class="bn-err" role="alert"></p></div>
       <div class="bn-foot">${b ? '<button type="button" class="btn btn-ghost bn-left" data-del>Удалить</button>' : ''}<button type="button" class="btn btn-ghost" data-x>Отмена</button><button class="btn">Сохранить</button></div></form>`);
     const list = $('.bn-parts', d);

@@ -12,7 +12,7 @@
   <div class="hb-titlerow">
     <h1>{{ title }}</h1>
     {% if rid and not own %}<span class="hb-tag hb-tag-edit">{{ icon('u-book') }} Справочная запись</span>
-    {% elif rid %}<span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Своё Мастера</span>{% endif %}
+    {% elif rid %}<span class="hb-tag hb-tag-own">{{ icon('u-quill') }} Своё</span>{% endif %}
   </div>
   <p class="hb-lead">
     {%- if rid and not own %}Изменения действуют на всём сайте: лист героя, конструктор, повышение уровня, экспорт. У изменённого поля появляется «↺» — вернуть справочное значение.

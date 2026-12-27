@@ -1,12 +1,12 @@
 {# Мастерская классов: форма своего класса или подкласса (turntables/class_forge.py). Поля рисует static/class-forge.js по записи v,
    уходит одно поле data (JSON) и status: draft — черновик, ready — в игру, archived — в архив. Справа — «Как увидит игрок». #}
 {% extends "base.html" %}
-{% block title %}{{ (book.name ~ ': правка') if book else v.name or ('Свой ' ~ kind_name) }} · Мастерская классов{% endblock %}
+{% block title %}{{ (book.name ~ ': правка') if book else v.name or ('Свой ' ~ kind_name) }} · Свои классы{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{{ asset('homebrew.css') }}"><link rel="stylesheet" href="{{ asset('class-forge.css') }}">{% endblock %}
 {% block mainclass %}container forge-page{% endblock %}
 {% block content %}
 <header class="hb-head">
-  <a class="hb-back" href="{{ url_for('forge_home') }}">← Мастерская классов</a>
+  <a class="hb-back" href="{{ url_for('forge_home') }}">← Свои классы и подклассы</a>
   <div class="hb-titlerow">
     <h1>{{ book.name if book else v.name if rid else 'Свой ' ~ kind_name }}</h1>
     {% if rid or book %}<span class="hb-tag{{ ' hb-tag-own' if status == 'ready' else ' hb-tag-hidden' if status == 'archived' }}">{{ statuses[status] }}</span>{% endif %}

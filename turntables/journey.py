@@ -390,7 +390,7 @@ def install(a):
             return None
         db = get_db()
         rid = db.execute("INSERT INTO roll_requests (campaign_id, label, adv, dc, note, created_at, grp, meta) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
-                         (cid, spec[0], adv, dc, note[:200], a.now(), json.dumps(meta, ensure_ascii=False))).lastrowid
+                         (cid, spec[0], adv, dc, note[:240], a.now(), json.dumps(meta, ensure_ascii=False))).lastrowid
         db.execute("INSERT INTO roll_request_to (request_id, character_id, bonus) VALUES (?, ?, ?)", (rid, ch["id"], spec[1]))
         return rid
 
@@ -747,7 +747,7 @@ def install(a):
             if f.get("t") in R.TERRAIN:
                 lay(m, legs, i, d.get("go"), f["t"])
             if "label" in f:
-                legs[i]["label"] = " ".join(f["label"].split())[:60] or f"Точка {i + 1}"
+                legs[i]["label"] = " ".join(f["label"].split())[:75] or f"Точка {i + 1}"
             if f.get("drop") == "1":
                 legs.pop(i)
                 if i < len(legs):

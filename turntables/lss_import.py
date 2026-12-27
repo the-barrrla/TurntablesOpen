@@ -50,6 +50,17 @@ from turntables import homebrew as HB
 
 MAX_BYTES = 4 * 1024 * 1024
 MAX_HEROES = 200
+# Сколько сайт читает из одного листа. У настоящего героя это десятки строк, а файл в 4 МБ вмещает сотни тысяч «вещей»;
+# каждая незнакомая строка сверяется со справочником, и без пределов один запрос занимал сервер на десятки минут (FZ-24).
+MAX_TEXT = 60_000           # знаков одного текста — вдвое больше самого длинного поля героя (предыстория, 30 000)
+MAX_PARAS = 1000            # абзацев одного текста
+MAX_TEXTS = 60              # текстов в листе: у LSS их три десятка
+MAX_ROWS = (("weaponsList", 100, "Строки оружия"), ("attunementsList", 50, "Строки настройки"), ("bonuses", 500, "Бонусы"))
+MAX_MARKS = 100             # отметок навыков (навыков 18)
+MAX_CARDS = 1000            # карточек в каждом списке книги заклинаний
+MAX_ITEMS = 200             # вещей у героя из файла
+MAX_SPELLS = 1000           # названий заклинаний в текстах листа: больше, чем заклинаний в справочнике
+MAX_PROFS = 200             # названий во «Владениях»
 LSS_SKILL = {"animal handling": "animal", "sleight of hand": "sleight"}
 COINS = (("pp", "пм"), ("gp", "зм"), ("ep", "эм"), ("sp", "см"), ("cp", "мм"))
 ABIL_SHORT = {a["id"]: a["short"] for a in D.ABILITIES}
@@ -59,6 +70,9 @@ STOP = {"и", "с", "со", "для", "в", "во", "на", "из", "от", "п�
 VOWELS = set("аеиоуыэюяь")
 TEXT_NOTES = {"notes": "Заметки", "allies": "Союзники и организации", "items": "Сокровища и прочее", "attacks": "Атаки",
               "quests": "Задания"}
+TEXT_TITLES = {"equipment": "Снаряжение", "prof": "Владения", "traits": "Умения и особенности", "features": "Умения",
+               "personality": "Черты характера", "ideals": "Идеалы", "bonds": "Привязанности", "flaws": "Слабости",
+               "background": "Предыстория", "appearance": "Внешность"}
 PROF_KIND = (("доспех", "armor"), ("брон", "armor"), ("щит", "armor"), ("оруж", "weapon"), ("инстр", "tool"),
              ("набор", "tool"), ("транспорт", "tool"), ("язык", "language"), ("спасбр", "save"), ("навык", "skill"),
              ("черт", "feat"), ("муз", "tool"))
@@ -140,8 +154,16 @@ class _Index:
     def __init__(self, rows):
         self.rows = [(name, _words(name), obj) for name, obj in rows]
         self.exact = {}
-        for name, _, obj in self.rows:
-            self.exact.setdefault(_key(name), obj)
+        self.by = {}        # (сколько слов, начало слова) → строки по порядку: где искать, не перебирая весь справочник
+        for row in self.rows:
+            self.exact.setdefault(_key(row[0]), row[2])
+            for k in {(len(row[1]), w[:3]) for w, _ in row[1]}:
+                self.by.setdefault(k, []).append(row)
+
+    def near(self, n, word):
+        """Строки из n слов, где есть слово с тем же началом, что у word. Слово совпадает с другим (_wm), только если они
+        равны или у них общие первые три буквы, — значит, все остальные строки можно не смотреть."""
+        return self.by.get((n, word[:3]), ())
 
     def find(self, text):
         k = _key(text)
@@ -150,7 +172,8 @@ class _Index:
         if k in self.exact:
             return self.exact[k]
         ws = _words(text)
-        return next((obj for _, names, obj in self.rows if _same(ws, names)), None)
+        rows = min((self.near(len(ws), w) for w, _ in ws), key=len)      # подходящая строка есть в списке каждого слова
+        return next((obj for _, names, obj in rows if _same(ws, names)), None)
 
 
 _IDX = {}
@@ -196,7 +219,7 @@ def _int(v, default=0, lo=0, hi=10**7):
     return max(lo, min(hi, n))
 
 
-def _str(v, limit=200):
+def _str(v, limit=240):
     return " ".join(str(_val(v) if isinstance(v, dict) else v if v is not None else "").split())[:limit]
 
 
@@ -226,20 +249,72 @@ def read_file(raw):
             continue
         if not any(k in data for k in ("name", "info", "stats")):
             continue
-        out.append({"wrap": w, "data": data})
+        out.append({"wrap": w, "data": data, "cut": _fit(data, w)})
     if not out:
         raise ValueError("В файле нет персонажей Long Story Short. Нужен файл, который LSS отдаёт по «Скачать .json».")
     return out
+
+
+def _num(n):
+    return f"{n:,}".replace(",", " ")
+
+
+def _text_title(key):
+    """Как текст листа называется по-русски: «Снаряжение», «Заклинания, круг 3»; незнакомый — своим ключом."""
+    m = re.fullmatch(r"spells-level-(\d+)", key)
+    if m:
+        return "Заговоры" if m.group(1) == "0" else f"Заклинания, круг {m.group(1)}"
+    base = re.sub(r"-\d+$", "", key)
+    return TEXT_NOTES.get(base) or TEXT_TITLES.get(base) or key
+
+
+def _fit(data, wrap):
+    """Обрезает лист до пределов (MAX_TEXT и остальные) — на месте. → [что не взято: строки для «Не переносится»]."""
+    cut = []
+    text = data.get("text")
+    if isinstance(text, dict):
+        if len(text) > MAX_TEXTS:       # сначала тексты, которые сайт знает, потом прочие
+            known = lambda k: _text_title(k) != k          # noqa: E731
+            keep = set(sorted(text, key=lambda k: (not known(k), len(k), k))[:MAX_TEXTS])
+            cut.append(f"Тексты сверх {MAX_TEXTS} — в файле их {_num(len(text))}")
+            text = data["text"] = {k: v for k, v in text.items() if k in keep}
+        for key in text:
+            paras = doc_paras(text[key])
+            if len(paras) <= MAX_PARAS and sum(map(len, paras)) + len(paras) <= MAX_TEXT:
+                continue
+            kept, room = [], MAX_TEXT
+            for p in paras[:MAX_PARAS]:
+                if room <= 0:
+                    break
+                kept.append(p[:room])
+                room -= len(p) + 1
+            text[key] = "\n".join(kept)
+            cut.append(f"Текст «{_text_title(key)}» дальше {_num(MAX_TEXT)} знаков или {_num(MAX_PARAS)} абзацев — сайт читает только начало")
+    for key, top, what in MAX_ROWS:
+        rows = data.get(key)
+        if isinstance(rows, list) and len(rows) > top:
+            cut.append(f"{what} сверх {top} — в файле их {_num(len(rows))}")
+            data[key] = rows[:top]
+    marks = data.get("skills")
+    if isinstance(marks, dict) and len(marks) > MAX_MARKS:
+        cut.append(f"Отметки навыков сверх {MAX_MARKS} — в файле их {_num(len(marks))}")
+        data["skills"] = dict(list(marks.items())[:MAX_MARKS])
+    box = wrap.get("spells")
+    for k in ("prepared", "book", "granted", "pending") if isinstance(box, dict) else ():
+        if isinstance(box.get(k), list) and len(box[k]) > MAX_CARDS:
+            cut.append(f"Карточки заклинаний сверх {_num(MAX_CARDS)} в одном списке — в файле их {_num(len(box[k]))}")
+            box[k] = box[k][:MAX_CARDS]
+    return cut
 
 
 def hero_line(h):
     """Короткая строка для выбора героя: имя, класс и уровень, раса."""
     d = h["data"]
     info = d.get("info") or {}
-    name = _str((d.get("name") or {}).get("value") if isinstance(d.get("name"), dict) else d.get("name"), 80)
-    cls = _str(info.get("charClass"), 60)
+    name = _str((d.get("name") or {}).get("value") if isinstance(d.get("name"), dict) else d.get("name"), 100)
+    cls = _str(info.get("charClass"), 75)
     lvl = _int(_val(info.get("level")), 0, 0, 20)
-    race = _str(info.get("race"), 60)
+    race = _str(info.get("race"), 75)
     head = " ".join(x for x in (cls, f"{lvl} ур." if lvl else "") if x)
     return {"name": name or "Без имени", "sub": ", ".join(x for x in (head, race) if x), "empty": not (name or cls or race)}
 
@@ -667,6 +742,7 @@ def read_cards(wrap):
     """Карточки книги заклинаний LSS: {"found": [заклинание], "prepared": {id из них, что в «Подготовлено»}, "book": есть ли книга,
     "named": [название, которого нет на сайте], "lost": сколько карточек без названия}."""
     box, out, lost = wrap.get("spells"), {"found": [], "prepared": set(), "book": False, "named": []}, set()
+    seen, named = set(), set()
     for k in ("prepared", "book", "granted", "pending") if isinstance(box, dict) else ():
         for x in box.get(k) if isinstance(box.get(k), list) else []:
             ref = str((x.get("slug") or x.get("id") or "") if isinstance(x, dict) else x or "").strip()
@@ -676,20 +752,26 @@ def read_cards(wrap):
             sp, where = sp or (find_spell(ref) if "[" in ref else None), x.get("list") if k == "pending" and isinstance(x, dict) else k
             out["book"] = out["book"] or where == "book"
             if sp:
-                out["found"] += [sp] if sp not in out["found"] else []
+                if sp["id"] not in seen:
+                    seen.add(sp["id"])
+                    out["found"].append(sp)
                 if where == "prepared" and sp["level"]:
                     out["prepared"].add(sp["id"])
             elif name:
-                out["named"] += [name] if name not in out["named"] else []
+                if name not in named:
+                    named.add(name)
+                    out["named"].append(name)
             else:
                 lost.add(ref)
     return dict(out, lost=len(lost))
 
 
-def parse_spells(text, wrap):
+def parse_spells(text, wrap, cut=None):
     """Заклинания из текста кругов и карточек книги: (найденные [заклинание], не найденные [строка],
-    текст, который не разобрался на названия)."""
+    текст, который не разобрался на названия). Названий сверяется не больше MAX_SPELLS: остальные сайт не читает,
+    а в cut (если дан) — строка об этом."""
     found, missing, rest, other = [], [], [], set()
+    room, over = MAX_SPELLS, False
     for key in sorted(text, key=lambda k: (len(k), k)):
         if not re.fullmatch(r"spells-level-\d+", key):
             continue
@@ -697,6 +779,9 @@ def parse_spells(text, wrap):
             frags = spell_frags(para)
             if not frags and not para.strip().endswith(":") and _key(para) not in ("", "или", "и"):
                 rest.append(para)
+            over = over or len(frags) > room
+            frags = frags[:room]
+            room -= len(frags)
             for f in frags:
                 sp = find_spell(f)
                 if sp:
@@ -713,14 +798,20 @@ def parse_spells(text, wrap):
             if para.count("[") < 2:
                 continue
             frags = spell_frags(para)
+            over = over or len(frags) > room
+            frags = frags[:room]
+            room -= len(frags)
             hits = [find_spell(f) for f in frags]
             if sum(1 for f, sp in zip(frags, hits) if sp and "[" in f) >= 2:      # строка-список, не упоминание в описании
                 for sp in hits:
                     if sp and sp not in found:
                         found.append(sp)
                         other.add(key)
+    if over and cut is not None:
+        cut.append(f"Названия заклинаний сверх {_num(MAX_SPELLS)} — дальше сайт их не читает")
     cards = read_cards(wrap)
-    found += [sp for sp in cards["found"] if sp not in found]
+    have = {sp["id"] for sp in found}
+    found += [sp for sp in cards["found"] if sp["id"] not in have]
     return found, list(dict.fromkeys(missing + cards["named"])), rest, sorted(other)
 
 
@@ -763,7 +854,7 @@ def _catalog(name):
                 return hit
     ws = _words(name)
     if len(ws) == 1 and len(ws[0][0]) >= 5:
-        cands = {id(obj): obj for _, names, obj in idx.rows if len(names) == 2 and _within(names, ws)}
+        cands = {id(obj): obj for _, names, obj in idx.near(2, ws[0][0]) if _within(names, ws)}
         if len(cands) == 1:
             return next(iter(cands.values()))
     return None
@@ -814,19 +905,29 @@ def _money(text):
     return out
 
 
-def parse_equipment(paras):
+def parse_equipment(paras, cut=None):
     """Вещи из текста «Снаряжение»: [(название в LSS, предмет справочника | None, количество, заметка)], строки,
     которые не похожи на вещи (длинные описания) — их сайт сохранит текстом, — и деньги из текста ({"gp": 15}):
-    «5 зм», «поясной кошель с 15 зм» — монеты, а не вещь «5 зм»."""
+    «5 зм», «поясной кошель с 15 зм» — монеты, а не вещь «5 зм». Вещей берётся не больше MAX_ITEMS: остальной список
+    уходит в текст, а в cut (если дан) — строка об этом."""
     items, rest, money = [], [], {}
+    keys, over = set(), False             # keys — разные вещи: одна и та же в двух строках считается один раз
 
     def add_money(got):
         for c, v in got.items():
             money[c] = min(money.get(c, 0) + v, 10**7)
 
+    def put(name, hit, qty, note):
+        keys.add(hit["id"] if hit else _key(name))
+        items.append((name, hit, qty, note))
+
     for para in paras:
         p = re.sub(r"^[\s•·\-–—*+]+", "", para).strip()
         if not p:
+            continue
+        if len(keys) >= MAX_ITEMS:           # дальше — текстом, без сверки со справочником
+            over = True
+            rest.append(p)
             continue
         label, value = None, p
         m = re.match(r"^([^:]{1,60}):\s*(.*)$", p)
@@ -838,20 +939,23 @@ def parse_equipment(paras):
                 if got:
                     add_money(got)
                     value = ""
-                items.append((label, hit, 1, value[:1000]))
+                put(label, hit, 1, value[:1200])
                 continue
         head, dot, tail = value.partition(". ")
         if dot and _catalog(head):        # «Набор путешественника. Включает рюкзак, …» — сам набор, состав — заметкой
-            items.append((head, _catalog(head), 1, tail[:1000]))
+            put(head, _catalog(head), 1, tail[:1200])
             continue
         m = re.match(r"^(.+?)\s+[-–—]\s+(.+)$", value)     # «Магическая фокусировка - кристалл»
         if m and not _catalog(value):
             whole = f"{m.group(1)}: {m.group(2)}"
             if _catalog(whole):
-                items.append((value, _catalog(whole), 1, ""))
+                put(value, _catalog(whole), 1, "")
                 continue
         frags = []
-        for f in (re.split(r"[,;]\s*(?![^()]*\))", value) if value else []):
+        parts = re.split(r"[,;]\s*(?![^()]*\))", value) if value else []
+        room = (MAX_ITEMS - len(keys)) * 2           # кусков строки с запасом: часть из них — пояснения и деньги
+        spill = [x.strip() for x in parts[room:] if x.strip()]       # что сверх предела — текстом, одной строкой
+        for f in parts[:room]:
             f = f.strip()
             if f and frags and _continues(f) and not _catalog(f.rstrip(". ")):
                 frags[-1][1].append(f.rstrip(". "))    # «Контейнер для свитков, битком набитый …» — одна вещь с заметкой
@@ -860,7 +964,11 @@ def parse_equipment(paras):
         if not frags and label:
             frags = [(label, [])]
             label = None
+        late = []
         for f, tail in frags:
+            if len(keys) >= MAX_ITEMS:
+                late += [f] + tail
+                continue
             got = _money(f)
             if got:                           # «5 зм» — в монеты
                 add_money(got)
@@ -884,10 +992,13 @@ def parse_equipment(paras):
                 note = ", ".join(([note] if note else []) + tail)
                 note = note[:1].upper() + note[1:]
             if hit or (len(name) <= 60 and len(_words(name)) <= 7):
-                items.append((name, hit, qty, note))
+                put(name, hit, qty, note)
             else:
                 full = ", ".join([f] + tail)
                 rest.append(full if not label else f"{label}: {full}")
+        if late or spill:
+            over = True
+            rest.append((f"{label}: " if label else "") + ", ".join(late + spill))
     merged = {}
     for name, hit, qty, note in items:     # одна вещь в двух строках («Оружие: …» и «Снаряжение: …») — один раз
         k = hit["id"] if hit else _key(name)
@@ -896,16 +1007,20 @@ def parse_equipment(paras):
             merged[k] = (old[0], hit, max(old[2], qty), old[3] or note)
         else:
             merged[k] = (name, hit, qty, note)
+    if over and cut is not None:
+        cut.append(f"Вещи из «Снаряжения» сверх {MAX_ITEMS} — остальной список сохранён текстом")
     return list(merged.values()), rest, money
 
 
 # ---------- владения ----------
 
-def parse_prof(paras):
+def parse_prof(paras, cut=None):
     """Владения из текста LSS: (найденные [(запись справочника владений, строка LSS)],
-    строки-остатки [(вид, текст, [незнакомые куски])], черты [черта]) — «Черты: Подвижный» в «Владениях» тоже бывает."""
+    строки-остатки [(вид, текст, [незнакомые куски])], черты [черта]) — «Черты: Подвижный» в «Владениях» тоже бывает.
+    Названий сверяется не больше MAX_PROFS: остальные сайт не читает, а в cut (если дан) — строка об этом."""
     idx, found, rest, feats = _idx("prof"), [], [], []
     known = P.index()
+    room, over = MAX_PROFS, False
     for para in paras:
         p = re.sub(r"^[\s•·\-–—*+]+", "", para).strip()
         m = re.match(r"^([^:]{1,40}):\s*(.*)$", p) or re.match(r"^([^:]{1,40}?)\s+[-–—]+\s+(.*)$", p)
@@ -917,8 +1032,15 @@ def parse_prof(paras):
         head, dot, _tail = value.partition(". ")
         if dot and "," not in head:      # «Набор травника. Владение этим набором позволяет…» — правило, не список
             value = head
+        if room <= 0:                    # дальше сайт не читает
+            over = over or bool(p)
+            continue
         if kind == "feat":
-            for f in re.split(r"[,;]", value):
+            parts = re.split(r"[,;]", value)
+            over = over or len(parts) > room
+            parts = parts[:room]
+            room -= len(parts)
+            for f in parts:
                 ft = _idx("feats").find(f.strip(" ."))
                 if ft:
                     feats.append(ft)
@@ -927,7 +1049,11 @@ def parse_prof(paras):
             continue
         kinds = [kind] if kind else ["armor", "weapon", "tool", "language"]
         left = []
-        for f in re.split(r"(?:[,;]|\s+и\s+)(?![^()]*\))", value):      # запятые в скобках — не разделители
+        parts = re.split(r"(?:[,;]|\s+и\s+)(?![^()]*\))", value)      # запятые в скобках — не разделители
+        over = over or len(parts) > room
+        parts = parts[:room]
+        room -= len(parts)
+        for f in parts:
             f = re.sub(r"\(.*?\)", " ", f).strip(" .")
             if not f or _plain(f) in ("нет", "-", "—", "none"):
                 continue
@@ -951,6 +1077,8 @@ def parse_prof(paras):
                 left.append(f)
         if left:
             rest.append((kind or "other", (f"{label}: " if label else "") + ", ".join(left), left))
+    if over and cut is not None:
+        cut.append(f"Владения сверх {MAX_PROFS} названий — дальше сайт их не читает")
     return found, rest, feats
 
 
@@ -1062,9 +1190,9 @@ def _item_form(name, hit, qty, note, weapon=None):
         form = I.catalog_form(hit["name"]) or {"name": hit["name"], "kind": "other"}
         form["qty"] = str(qty)
         if note:
-            form["notes"] = (note + ("\n" + form["notes"] if form.get("notes") else ""))[:1000]
+            form["notes"] = (note + ("\n" + form["notes"] if form.get("notes") else ""))[:1200]
         return form
-    form = {"name": name[:80], "kind": "other", "qty": str(qty), "weight": "0", "notes": note[:1000]}
+    form = {"name": name[:100], "kind": "other", "qty": str(qty), "weight": "0", "notes": note[:1200]}
     if weapon:
         dm = re.match(r"^\s*(\d+\s*[кd]\s*\d+)\s*([+\-−]\s*\d+)?\s*([а-яё]+)?", _str(weapon.get("dmg")), re.I)
         form.update(kind="weapon", damage=re.sub(r"\s+", "", dm.group(1)).replace("d", "к") if dm else "",
@@ -1082,13 +1210,14 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
     d, wrap = h["data"], h["wrap"]
     info, sub_info, text = d.get("info") or {}, d.get("subInfo") or {}, d.get("text") or {}
     rep = {"rows": [], "missing": [], "differs": [], "skipped": [], "texts": [], "unknown": []}
-    miss = rep["missing"]
+    miss, cut = rep["missing"], rep["skipped"]
+    cut += h.get("cut") or []           # что файл держит сверх пределов (_fit) — видно в «Не переносится»
     val = lss_values.read(d)             # числа — как их показывает LSS: с бонусами, щитом и формулами
     speed_lss, lss_saves = val["speed"], val["saves"]
 
     def unk(kind, name, guess=None, rec=None, hint=""):
         """Незнакомое из файла: Мастер решит на шаге предпросмотра — в справочник, «то же, что…» или только у героя."""
-        name = _str(name, 80).strip(" .,;")
+        name = _str(name, 100).strip(" .,;")
         name = name[:1].upper() + name[1:]
         k = HB.key_of(name)
         if not k or any(u["kind"] == kind and u["key"] == k for u in rep["unknown"]):
@@ -1098,7 +1227,7 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
         rep["unknown"].append({"kind": kind, "name": name, "key": k, "guess": guess,
                                "rec": dict(rec or {}, name=name), "hint": hint})
 
-    name = _str((d.get("name") or {}).get("value") if isinstance(d.get("name"), dict) else d.get("name"), 80)
+    name = _str((d.get("name") or {}).get("value") if isinstance(d.get("name"), dict) else d.get("name"), 100)
     if not name:
         name = "Герой из LSS"
         miss.append(("Имя", "в файле пустое — герой назван «Герой из LSS», имя можно сменить в листе"))
@@ -1108,7 +1237,7 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
                             "state": "ok" if ok is True else "approx" if ok == "approx" else "miss" if lss else "none"})
 
     # класс, уровень, подкласс
-    cls_text = _str(info.get("charClass"), 160)
+    cls_text = _str(info.get("charClass"), 200)
     found = match_classes(cls_text)
     cls_id = str(info["charClass"].get("id") or "") if isinstance(info.get("charClass"), dict) else ""
     if not any(r[0] for r in found) and cls_id in D.CLASSES_BY_ID:      # лист из мастера создания LSS помнит класс и по id
@@ -1153,7 +1282,7 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
             rep["differs"].append(f"Уровень: в LSS {level}, а у классов вместе {whole} — взято {whole}")
         level = whole
     row("Уровень", str(lvl_raw or ""), str(level), True if _int(lvl_raw, 0) == level else "approx" if path else None)
-    sub_text = _str(info.get("charSubclass"), 120)
+    sub_text = _str(info.get("charSubclass"), 150)
     got_subs, sub_left = read_subclasses(sub_text, [c for c, _n in by_cls], {r[0]["id"]: r[3] for r in found if r[0] and r[3]})
     subs, sub_exact = {k: s for k, (s, _sure) in got_subs.items()}, all(sure for _s, sure in got_subs.values())
     sub_said = sub_text or " / ".join(r[3] for r in found if r[3])
@@ -1179,7 +1308,7 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
     for t in sub_left:
         miss.append(("Подкласс", f"«{t}» — на сайте такого нет, выберите подкласс в листе"))
 
-    race_text, sub_race = _str(info.get("race"), 80), _str(info.get("subrace"), 60)
+    race_text, sub_race = _str(info.get("race"), 100), _str(info.get("subrace"), 75)
     if sub_race and _key(sub_race) not in _key(race_text):          # мастер создания LSS пишет разновидность отдельно
         race_text = f"{race_text} ({sub_race})" if race_text else sub_race
     race, subrace, race_ok = match_race(race_text)
@@ -1194,7 +1323,7 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
             rec={"speed": race.get("speed") or 30, "grants": {"fixed": [], "choices": []}},
             hint=f"сейчас взята раса «{race['name']}»")
 
-    bg_text = _str(info.get("background"), 80)
+    bg_text = _str(info.get("background"), 100)
     bg, bg_ok = match_background(bg_text)
     row("Предыстория", bg_text, bg and bg["name"], True if bg_ok else "approx" if bg else None)
     if bg_text and not bg:
@@ -1204,7 +1333,7 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
         unk("background", bg_text, guess={"id": bg["id"], "name": bg["name"]},
             rec={"grants": {"fixed": [], "choices": []}}, hint=f"сейчас взята предыстория «{bg['name']}»")
 
-    al_text = _str(info.get("alignment"), 40)
+    al_text = _str(info.get("alignment"), 50)
     al = match_alignment(al_text)
     row("Мировоззрение", al_text, al and al["name"], bool(al) or None)
     if al_text and not al:
@@ -1233,9 +1362,9 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
         if f and f["id"] not in feats:
             feats.append(f["id"])
 
-    prof_found, prof_rest, prof_feats = parse_prof(doc_paras(text.get("prof")))
+    prof_found, prof_rest, prof_feats = parse_prof(doc_paras(text.get("prof")), cut)
     feats += [f["id"] for f in prof_feats if f["id"] not in feats]
-    spells, spells_missing, spells_rest, spells_other = parse_spells(text, wrap)
+    spells, spells_missing, spells_rest, spells_other = parse_spells(text, wrap, cut)
 
     raw = {"class": cls["id"] if cls else "", "subclass": sub["id"] if sub else "", "level": level,
            "race": race["id"] if race else "", "subrace": subrace["id"] if subrace else "",
@@ -1299,8 +1428,8 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
     known = P.index()
     rep["prof_added"] = [known[x]["name"] for x in [y for v in choices.values() for y in v] + extra
                          if x in known and not x.startswith("skill:")]
-    raw["languages"] = "\n".join(t for k, t, _l in prof_rest if k == "language")[:2000]
-    raw["proficiencies"] = "\n".join(t for k, t, _l in prof_rest if k != "language")[:2000]
+    raw["languages"] = "\n".join(t for k, t, _l in prof_rest if k == "language")[:2400]
+    raw["proficiencies"] = "\n".join(t for k, t, _l in prof_rest if k != "language")[:2400]
     for k, t, left in prof_rest:
         if k == "language":
             for f in left:
@@ -1345,12 +1474,12 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
 
     # тексты
     pers = {"traits": "personality", "ideals": "ideals", "bonds": "bonds", "flaws": "flaws"}
-    raw["personality"] = {k: "\n".join(doc_paras(text.get(src)))[:2000] for k, src in pers.items()}
+    raw["personality"] = {k: "\n".join(doc_paras(text.get(src)))[:2400] for k, src in pers.items()}
     raw["backstory"] = "\n\n".join(doc_paras(text.get("background")))[:30000]
-    raw["age"] = _str(sub_info.get("age"), 40)
-    raw["appearance"] = {k: _str(sub_info.get(k), 40 if k in ("height", "weight") else 60)
+    raw["age"] = _str(sub_info.get("age"), 50)
+    raw["appearance"] = {k: _str(sub_info.get(k), 50 if k in ("height", "weight") else 75)
                          for k in ("height", "weight", "eyes", "skin", "hair")}
-    raw["appearance"]["description"] = "\n".join(doc_paras(text.get("appearance")))[:3000]
+    raw["appearance"]["description"] = "\n".join(doc_paras(text.get("appearance")))[:3600]
     for label, src in (("Черты характера", "personality"), ("Идеалы", "ideals"), ("Привязанности", "bonds"),
                        ("Слабости", "flaws"), ("История героя", "background"), ("Внешность", "appearance")):
         if doc_paras(text.get(src)):
@@ -1369,33 +1498,33 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
             known_n += 1
         else:
             kept.append(p)
-    raw["features"] = "\n".join(kept)[:8000]
+    raw["features"] = "\n".join(kept)[:10000]
     rep["features_known"], rep["features_kept"] = known_n, len(kept)
     if kept:
         rep["texts"].append("Умения и особенности — в «Выбранные умения»")
 
     # снаряжение
-    eq_items, eq_rest, eq_money = parse_equipment(doc_paras(text.get("equipment")))
+    eq_items, eq_rest, eq_money = parse_equipment(doc_paras(text.get("equipment")), cut)
     have = {(hit["id"] if hit else _key(nm)) for nm, hit, _q, _n in eq_items}
     weapons = [w for w in d.get("weaponsList") or [] if isinstance(w, dict) and _str(w.get("name"))
                and not re.match(r"(безоруж|рукопаш|unarmed)", _plain(_str(w.get("name"))))]
     wforms = []
     for w in weapons:
-        wname, wqty = _qty(_str(w.get("name"), 80))
+        wname, wqty = _qty(_str(w.get("name"), 100))
         pm = re.match(r"^(.*?)\s*\((.+)\)\s*$", wname)
         hit = _catalog(wname) or (pm and _catalog(pm.group(1)))
         notes = []
         if _str(w.get("mod")) not in ("", "+0", "0", "-0"):
             notes.append(f"В LSS: бонус атаки {_str(w.get('mod'))} сверх характеристики и мастерства")
         if _str(w.get("notes")):
-            notes.append(_str(w.get("notes"), 400))
+            notes.append(_str(w.get("notes"), 500))
         if (hit["id"] if hit else _key(wname)) in have:
             continue
         have.add(hit["id"] if hit else _key(wname))
         wforms.append(_item_form(wname, hit, wqty, "; ".join(notes), weapon=None if hit else w))
     forms = [_item_form(nm, hit, q, n) for nm, hit, q, n in eq_items] + wforms
     for at in d.get("attunementsList") or []:
-        nm = _str(at.get("value"), 80) if isinstance(at, dict) else ""
+        nm = _str(at.get("value"), 100) if isinstance(at, dict) else ""
         if not nm:
             continue
         f = next((x for x in forms if _key(x["name"]) == _key(nm)), None)
@@ -1407,7 +1536,9 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
         f["attunement"] = "1"
         f["_attuned"] = bool(at.get("checked"))
     items, worn = [], set()
-    for f in forms[:200]:
+    if len(forms) > MAX_ITEMS:
+        cut.append(f"Вещи сверх {MAX_ITEMS} — в файле их {len(forms)} вместе с оружием и настройкой")
+    for f in forms[:MAX_ITEMS]:
         attuned = f.pop("_attuned", False)
         nm, kind, qty, weight, idata = I.clean_item(MultiDict({**f, "props": list(f.get("props") or [])}))
         if kind in ("armor", "shield") and kind not in worn:
@@ -1460,9 +1591,9 @@ def build(h, clean, methods=("standard", "pointbuy", "manual"), pb_total=D.POINT
     if spells_missing or spells_rest:
         notes.append("Заклинания из LSS, которые сайт не узнал:\n" + "\n".join(spells_missing + spells_rest))
     if eq_rest:
-        raw["equipment"] = "\n".join(eq_rest)[:5000]
+        raw["equipment"] = "\n".join(eq_rest)[:6000]
         rep["texts"].append("Описания из «Снаряжения» — в «Старый текстовый список снаряжения»")
-    raw["notes"] = "\n\n".join(notes)[:8000]
+    raw["notes"] = "\n\n".join(notes)[:10000]
 
     data = clean(raw)
     calc = D.compute(data)
@@ -1561,7 +1692,7 @@ def read_picks(unknown, form):
             pick = unk_default(u) if sent else "keep"
         to_name, to = "", None
         if pick == "alias":
-            to_name = _str(form.get(f"u{i}-to") if sent else "", 80).strip() or (u.get("guess") or {}).get("name", "")
+            to_name = _str(form.get(f"u{i}-to") if sent else "", 100).strip() or (u.get("guess") or {}).get("name", "")
             targets = alias_targets(u["kind"])
             to = next((rid for n, rid in targets.items() if HB.key_of(n) == HB.key_of(to_name)), None)
             if not to:
@@ -1574,7 +1705,7 @@ def apply_picks(db, picks, uid, admin, hero_name):
     """В справочник — своя запись (у игрока — «ждёт Мастера»: её видят только Мастер и этот игрок, пока Мастер не
     примет в карточке героя); «то же, что…» — запоминается. Возвращает [(вид, название, новая?, id)] для сообщения."""
     done = []
-    note = f"Из файла LSS героя «{hero_name}»"[:300]
+    note = f"Из файла LSS героя «{hero_name}»"[:360]
     for p in picks:
         u = p["u"]
         if p["pick"] == "add":

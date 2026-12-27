@@ -83,11 +83,11 @@ def fits(r, sp, n, dts=None):
     """Подходит ли прибавка заклинанию sp с числами n (turntables/spell_numbers.py). dts — виды, которыми оно бьёт на самом
     деле («Цветной шарик», «Преобразованное»); None — как в числах, "any" — вид не важен."""
     n, lv = n or {}, sp["level"]
-    if r.get("cantrip") and lv or lv < r.get("lv", 0) or r.get("en") and sp.get("en") not in r["en"] or r.get("schools") and sp.get("school") not in r["schools"]:
+    if r.get("cantrip") and lv or lv < r.get("lv", 0) or r.get("en") and D.spell_key(sp) not in r["en"] or r.get("schools") and sp.get("school") not in r["schools"]:
         return False
     if "given" in r and not of_class(r["calc"], r["cls"], sp, r["given"]):
         return False
-    if "ids" in r and sp["id"] not in r["ids"] or "mine" in r and (str(sp.get("en") or "").lower() in r["mine"]) != bool(r["always"]):
+    if "ids" in r and sp["id"] not in r["ids"] or "mine" in r and (D.spell_key(sp).lower() in r["mine"]) != bool(r["always"]):
         return False
     if r.get("save") and not n.get("save") or r.get("atk") and not n.get("atk"):
         return False

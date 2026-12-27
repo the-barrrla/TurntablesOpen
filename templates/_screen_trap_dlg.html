@@ -9,7 +9,7 @@
     <h2 id="trp-t">{{ ('Своя ловушка' if trap else 'Своя опасность') if c.own else d.name }}</h2>
     <p class="brf-where muted">Видите только вы.{% if not c.own %} Менять можно всё: «Сбросить» вернёт карточку сайта.{% endif %}</p>
     <div class="trp-grid">
-      <label class="trp-w">Название <input name="name" maxlength="80" value="{{ d.name }}" placeholder="{{ 'Гнилой мостик' if trap else 'Едкий туман' }}"></label>
+      <label class="trp-w">Название <input name="name" maxlength="100" value="{{ d.name }}" placeholder="{{ 'Гнилой мостик' if trap else 'Едкий туман' }}"></label>
       {% if trap %}
       <label class="trp-2">Какая {{ sel('how', trap_rules.HOW.items(), d.how) }}</label>
       <label class="trp-2">Насколько опасна {{ sel('level', levels.items(), d.level) }}</label>
@@ -26,8 +26,8 @@
       <label class="trp-2">Его вид {{ sel('dt2', dtypes.items(), d.dt2, 'не важен') }}</label>
       <label class="trp-a">Глубина ямы, фт. <input name="depth" type="number" min="0" max="5000" step="5" inputmode="numeric" value="{{ d.depth or '' }}" placeholder="нет"></label>
       <label class="trp-2">Состояние {{ sel('cond', trap_rules.CONDS, d.cond, 'нет') }}</label>
-      <label class="trp-w">Что увидит заметивший <textarea name="see" rows="2" maxlength="600" placeholder="Доски посередине темнее остальных">{{ d.see }}</textarea></label>
-      <label class="trp-w">Что происходит <textarea name="text" rows="4" maxlength="1200" placeholder="Доски держат одного. Второй проваливается в ледяную воду.">{{ d.text }}</textarea></label>
+      <label class="trp-w">Что увидит заметивший <textarea name="see" rows="2" maxlength="750" placeholder="Доски посередине темнее остальных">{{ d.see }}</textarea></label>
+      <label class="trp-w">Что происходит <textarea name="text" rows="4" maxlength="1450" placeholder="Доски держат одного. Второй проваливается в ледяную воду.">{{ d.text }}</textarea></label>
     </div>
     {% if trap %}<p class="scr-note">{{ icon('u-info') }}{% for k, line in advice.items() %}<span data-trp-advice="{{ k }}"{{ ' hidden' if k != d.level }}>{{ line }}</span>{% endfor %}</p>{% endif %}
     {% if camp %}<label class="check scr-all"><input type="checkbox" name="all" value="1"{{ ' checked' if c.scope == 'all' }}> <span>Для всех кампаний<small class="muted">Без галочки — только «{{ camp.name }}».</small></span></label>{% endif %}

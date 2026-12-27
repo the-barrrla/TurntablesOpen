@@ -188,7 +188,7 @@ def install(a):
             items = json.loads(request.form.get("items") or "[]")[:60 if act == "add" else 400]
             if act == "add":
                 for q in items:
-                    name = " ".join(str(q["t"] or "").split())[:80]
+                    name = " ".join(str(q["t"] or "").split())[:100]
                     f = next((f for f in fac.book(cid).values() if f.name.casefold() == name.casefold()), None)
                     if f is None:
                         fid = fac.new_faction(cid, name)

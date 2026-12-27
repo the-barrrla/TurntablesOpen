@@ -102,7 +102,7 @@
           '<div class="row"><label>Ширина картинки, см <input type="text" inputmode="decimal" size="6" data-tbl-in="cm" placeholder="121,8"></label>' + btn('calib_width', '', 'Задать', 'Мерьте саму картинку, а не рамку телевизора') + '</div>' +
           '<div class="row"><span>Поля, px:</span>' + ['t', 'r', 'b', 'l'].map(function (k, i) { return '<label>' + ['верх', 'право', 'низ', 'лево'][i] + ' <input type="number" min="0" max="300" style="width:4.2em" data-tbl-in="' + k + '" value="' + t.m[i] + '"></label>'; }).join('') + btn('calib_margin', '', 'Задать', 'Если телевизор обрезает края картинки') + '</div>' +
           '<div class="row"><span>Поворот:</span><div class="seg">' + [0, 90, 180, 270].map(function (r) { return seg('calib_rot', r, r + '°', t.rot === r); }).join('') + '</div></div>' +
-          '<div class="row"><label>Сохранить как <input type="text" maxlength="40" size="14" data-tbl-in="name" placeholder="Гостиная, 55″"></label>' + btn('calib_save', '', 'Сохранить') + (c.profiles.length > 1 ? btn('calib_del', '', 'Удалить эту') : '') + '</div>';
+          '<div class="row"><label>Сохранить как <input type="text" maxlength="50" size="14" data-tbl-in="name" placeholder="Гостиная, 55″"></label>' + btn('calib_save', '', 'Сохранить') + (c.profiles.length > 1 ? btn('calib_del', '', 'Удалить эту') : '') + '</div>';
       }
       return h + '</details>';
     };

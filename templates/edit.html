@@ -15,7 +15,7 @@
     <textarea name="content" id="content" rows="24" spellcheck="true" data-mdbar>{{ form.content }}</textarea>
   </label>
   <div class="row">
-    <label class="grow">Описание правки <input name="comment" maxlength="200" value="{{ form.comment }}" placeholder="что изменилось (необязательно)"></label>
+    <label class="grow">Описание правки <input name="comment" maxlength="240" value="{{ form.comment }}" placeholder="что изменилось (необязательно)"></label>
   </div>
   {% if is_admin %}<label class="switch sw-line"><input type="checkbox" name="is_secret" value="1" {{ 'checked' if form.is_secret }}><span class="slider"></span> Секретная статья (видна только Мастерам)</label>{% endif %}
   {% if art %}<label class="switch sw-line"><input type="checkbox" name="update_links" value="1" checked><span class="slider"></span> При переименовании обновить ссылки в других статьях</label>{% endif %}

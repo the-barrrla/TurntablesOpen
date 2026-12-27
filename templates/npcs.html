@@ -5,7 +5,7 @@
 {% block content %}
 <div class="section-head">
   <h1>НПС</h1>
-  <a class="btn btn-small" href="{{ url_for('npc_edit', campaign=only) if only else url_for('npc_edit') }}">+ Новый НПС</a>
+  <a class="btn btn-small" href="{{ url_for('npc_edit', campaign=only) if only else url_for('npc_edit') }}">{{ icon('u-plus') }} Новый НПС</a>
 </div>
 <p class="muted small tip-line">Игроки видят НПС во вкладке «Отряд», и только открытые вами поля.</p>
 <form class="npc-filter bf" action="{{ url_for('npc_list') }}" data-nf>
@@ -30,7 +30,7 @@
 <section class="nf-group" data-nf-g="{{ g.campaign.id }}">
   <div class="section-head group-title">
     <h2>{{ campaign_title(g.campaign) }} <span class="muted small">· <span data-nf-gn>{{ g.npcs|length }}</span> НПС ({{ 'текущая' if g.campaign.status == 'current' else 'завершена' }})</span></h2>
-    <a class="small" href="{{ url_for('npc_edit', campaign=g.campaign.id) }}">+ НПС сюда</a>
+    <a class="small" href="{{ url_for('npc_edit', campaign=g.campaign.id) }}">{{ icon('u-plus') }} Новый НПС сюда</a>
   </div>
   <div class="cards character-list">
     {% for n in g.npcs %}{{ npc_card(n, data={'n': ((n.name or '') ~ ' ' ~ (n.f.race.value or '') ~ ' ' ~ (n.f.occupation.value or ''))|lower, 'l': 1 if n.listed else 0}, hidden=n.id not in shown) }}{% else %}<div class="empty2 e2-small" data-nf-none>{{ sc.stool() }}<h3 class="e2-title">Здесь ещё нет НПС</h3><p>Табурет у стойки пустует. Добавьте трактирщика, капитана стражи или загадочную старуху.</p></div>{% endfor %}

@@ -130,7 +130,7 @@ def clean(form, base=None):
             n[k], n["mod"] = tail.group(1), "cast" if tail.group(2) == "мод" else int(tail.group(2))
     n["dt"] = CR.dtype_id(form.get("dt") or "") if form.get("dt") else ""
     n["step"] = 2 if str(form.get("per") or n.get("step") or 1) == "2" and n["up"] else 0
-    n["note"] = " ".join(str(form.get("note", n.get("note")) or "").split())[:160]
+    n["note"] = " ".join(str(form.get("note", n.get("note")) or "").split())[:200]
     n["cantrip"] = bool(form.get("cantrip"))
     n["shape"] = form.get("shape") if form.get("shape") in SHAPES else ""
     try:

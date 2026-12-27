@@ -13,9 +13,9 @@
       <input type="hidden" name="enemy_ref" value="">
       <h2 id="enemy-dialog-t">+ Враги {{ 'к началу боя' if setup else 'в бой' }}</h2>
       <label>Кто <input name="enemy_pick" data-suggest-src="{{ url_for('bestiary_picker') }}" placeholder="Начните вводить: гоблин, волк, огр…" autocomplete="off" required></label>
-      <p class="muted small enemy-info">Выберите из бестиария (★ отмечены ваши) или впишите своё название.</p>
+      <p class="muted small enemy-info">Выберите из бестиария (ваши — с меткой «своё») или впишите своё название.</p>
       <div class="row">
-        <label class="grow">Имя в бою <input name="enemy_name" maxlength="60" placeholder="как в списке"></label>
+        <label class="grow">Имя в бою <input name="enemy_name" maxlength="75" placeholder="как в списке"></label>
         <label class="small-f">Сколько <input name="enemy_count" type="number" min="1" max="20" value="1" inputmode="numeric"></label>
       </div>
       <div class="seg radio-seg hp-mode">
@@ -282,7 +282,7 @@
       <h2 id="fx-dialog-t">Эффекты: <span class="fx-name"></span></h2>
       {{ cond_fields(conditions, {}, 0, exhaustion_levels) }}
       <div class="row">
-        <label class="grow">Концентрация на заклинании <input name="conc_spell" maxlength="80" placeholder="пусто, если не концентрируется"></label>
+        <label class="grow">Концентрация на заклинании <input name="conc_spell" maxlength="100" placeholder="пусто, если не концентрируется"></label>
         <label>Раундов <input class="mini" name="conc_rounds" type="number" min="1" inputmode="numeric"></label>
         <label>Временные хиты <input class="mini" name="temp" type="number" min="0" inputmode="numeric"></label>
       </div>
@@ -410,7 +410,7 @@
         </div>
         <div class="setup-box setup-lair">
           <label class="check small"><input type="checkbox" name="lair" value="1"> Бой в логове («Логово» ходит на инициативе 20)</label>
-          <label class="small lair-text">Действия логова, если их нет у существа в бестиарии <textarea name="lair_text" rows="2" placeholder="по одному в строке"></textarea></label>
+          <label class="small lair-text">Действия логова, если их нет у существа в бестиарии <textarea name="lair_text" rows="2" data-max-rows="12" placeholder="по одному в строке"></textarea></label>
         </div>
       </div>
     </details>

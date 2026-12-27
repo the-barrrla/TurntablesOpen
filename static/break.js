@@ -203,7 +203,7 @@
         '<div class="brk-own"><label>или своё <input type="number" min="1" max="180" step="1" inputmode="numeric" placeholder="45" data-brk-own aria-label="Своя длительность, минут"> мин</label>' +
         '<output class="brk-end-at" data-brk-end-at aria-live="polite"></output></div>' +
       '</div>' +
-      '<label class="brk-box brk-note-f"><span class="brk-box-t">Подпись для игроков</span><input name="note" maxlength="80" placeholder="Например: пицца приехала!"></label>' +
+      '<label class="brk-box brk-note-f"><span class="brk-box-t">Подпись для игроков</span><input name="note" maxlength="100" placeholder="Например: пицца приехала!"></label>' +
       '<label class="check"><input type="checkbox" name="stop_timer" value="1" checked> Остановить таймер хода, если идёт бой</label>' +
       '<p class="brk-err" role="alert"></p>' +
       '<div class="row brk-dlg-acts"><button class="btn">Начать перерыв</button><button type="button" class="btn btn-ghost" data-brk-x>Отмена</button></div></form>';

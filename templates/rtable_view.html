@@ -11,7 +11,7 @@
     {% if not t.builtin %}<a class="btn btn-small btn-ghost" href="{{ url_for('rtable_edit', cid=c.id, tid=t.id) }}">{{ icon('u-edit') }} Изменить</a>{% endif %}
     <form method="post" action="{{ url_for('rtable_copy', cid=c.id, tkey=t.key) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn btn-small btn-ghost">⧉ {{ 'Скопировать и изменить' if t.builtin else 'Копия' }}</button></form>
+      <button class="btn btn-small btn-ghost">{{ icon('u-copy') }} На основе</button></form>
     {% if not t.builtin %}<form method="post" action="{{ url_for('rtable_delete', cid=c.id, tid=t.id) }}" data-sure="Удалить таблицу «{{ t.name }}»?">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-small btn-danger-ghost">{{ icon('u-trash') }} Удалить</button></form>{% endif %}

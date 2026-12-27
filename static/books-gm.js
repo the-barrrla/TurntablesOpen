@@ -400,7 +400,7 @@
       put(q('.tome-she-act', box), '<button type="button" class="icon-btn" data-sm aria-label="Ещё" aria-haspopup="menu">⋯</button><button type="button" class="btn ' + (s.open ? 'btn-ghost' : '') + '" data-toggle>' + ic(s.open ? 'u-lock' : 'u-users') + (s.open ? ' Закрыть полку' : ' Открыть отряду') + '</button>');
       put(q('.tome-she-books', box), s.books.map(function (x) {
         var b = S.books[x.b]; if (!b) return '';
-        return '<li><button type="button" class="tome-she-c" data-edit="' + x.b + '" aria-label="Править: ' + esc(b.title) + '">' + B.cover(b) + B.who(readers(S, x.b).map(function (r) { return r.name; })) + '</button><b>' + esc(b.title) + '</b><label class="switch tome-sw-take"><input type="checkbox" data-take="' + x.b + '"' + (x.take ? ' checked' : '') + '>' +
+        return '<li><button type="button" class="tome-she-c" data-edit="' + x.b + '" aria-label="Изменить: ' + esc(b.title) + '">' + B.cover(b) + B.who(readers(S, x.b).map(function (r) { return r.name; })) + '</button><b>' + esc(b.title) + '</b><label class="switch tome-sw-take"><input type="checkbox" data-take="' + x.b + '"' + (x.take ? ' checked' : '') + '>' +
           '<span class="slider"></span><span>Можно забрать</span></label><button type="button" class="btn btn-small btn-ghost" data-rm="' + x.b + '">Снять с полки</button></li>';
       }).join('') + '<li class="add"><button type="button" class="tome-add" data-addb aria-haspopup="menu">' + ic('u-plus') + '<span>Книга</span></button></li>');
     },

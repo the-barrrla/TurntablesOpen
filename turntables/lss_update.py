@@ -76,7 +76,7 @@ def file_facts(h):
     text, val = d.get("text") or {}, lss_values.read(d)
     found, _rest, _feats = L.parse_prof(L.doc_paras(text.get("prof")))
     raw_name = d.get("name")
-    return {"name": L._str(raw_name.get("value") if isinstance(raw_name, dict) else raw_name, 80),
+    return {"name": L._str(raw_name.get("value") if isinstance(raw_name, dict) else raw_name, 100),
             "level": L._int(L._val((d.get("info") or {}).get("level")), 0, 0, 20),
             "scores": {a: v for a, v in val["scores"].items() if v},
             "skills": {s: v for s, v in val["skills"].items() if s in L.SKILL_NAME},

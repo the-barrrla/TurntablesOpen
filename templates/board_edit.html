@@ -7,7 +7,7 @@
 <p class="crumbs muted small"><a href="{{ url_for('wiki_home') }}">Вики</a> / <a href="{{ urls.view }}" data-bde-view>{{ art.title }}</a></p>
 <form class="bde-head" data-bde-form>
   <label class="grow">Название доски <input name="title" required maxlength="120" value="{{ art.title }}"></label>
-  <label>Раздел <input name="category" list="bde-cats" value="{{ art.category }}" placeholder="напр. Фракции и NPC"></label>
+  <label>Раздел <input name="category" maxlength="120" list="bde-cats" value="{{ art.category }}" placeholder="напр. Фракции и NPC"></label>
   <datalist id="bde-cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
   <label class="switch sw-line"><input type="checkbox" name="is_secret" value="1" {{ 'checked' if art.is_secret }}><span class="slider"></span> Скрыта от игроков</label>
   <div class="bde-acts">
@@ -28,7 +28,7 @@
     <button type="button" class="bde-color c{{ c or 0 }}" data-color="{{ c }}" aria-label="{{ name }}" title="{{ name }}" aria-pressed="false"></button>{% endfor %}
   </span>
   <span class="bde-group">
-    <button type="button" class="btn btn-small btn-ghost" data-act="edit" title="Править текст выбранного (Enter или двойной щелчок)">{{ icon('u-edit') }} Править</button>
+    <button type="button" class="btn btn-small btn-ghost" data-act="edit" title="Изменить текст выбранного (Enter или двойной щелчок)">{{ icon('u-edit') }} Изменить</button>
     <button type="button" class="btn btn-small btn-ghost" data-act="ends" title="Стрелка: в одну сторону, в обе или просто линия" hidden>→ Стрелка</button>
     <button type="button" class="btn btn-small btn-ghost" data-act="delete" title="Удалить выбранное (Delete)">{{ icon('u-trash') }} Удалить</button>
   </span>

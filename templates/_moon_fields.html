@@ -1,7 +1,7 @@
 {# Поля одной луны: окно «Недуги» и страница календаря (turntables/moon.py). mf = moon_form(c.id, номер или none) #}
 <input type="hidden" name="id" value="{{ mf.m.id }}">
 <div class="aff-row4 moon-row">
-  <label class="aff-f"><span>Название</span><input name="name" maxlength="40" autocomplete="off" value="{{ mf.m.name }}" placeholder="Луна"></label>
+  <label class="aff-f"><span>Название</span><input name="name" maxlength="50" autocomplete="off" value="{{ mf.m.name }}" placeholder="Луна"></label>
   <label class="aff-f"><span>Круг, дней</span><input name="cycle" type="number" min="4" max="10000" step="any" inputmode="decimal" value="{{ mf.cycle }}" required></label>
   <label class="aff-f moon-by-left"><span>До полнолуния, дней</span><input name="left" type="number" min="0" step="any" inputmode="decimal" value="{{ mf.left }}"></label>
   <label class="aff-f moon-by-shift"><span>Сдвиг, дней</span><input name="shift" type="number" step="any" value="{{ mf.shift }}"></label>

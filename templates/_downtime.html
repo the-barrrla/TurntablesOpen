@@ -62,7 +62,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="start">
     <h2 id="downtime-dialog-t">{{ icon('u-hourglass') }} Простой {{ help_q('downtime') }}</h2>
     <div class="dt-row2">
-      <div class="dt-f"><label for="dt-place">Где отряд</label><input id="dt-place" name="place" maxlength="80" value="{{ dv.place }}" placeholder="Город, лагерь, замок друга" autocomplete="off"></div>
+      <div class="dt-f"><label for="dt-place">Где отряд</label><input id="dt-place" name="place" maxlength="100" value="{{ dv.place }}" placeholder="Город, лагерь, замок друга" autocomplete="off"></div>
       <div class="dt-f"><label for="dt-days">Сколько дней</label>{{ stepper('days', 7, 1, 365, id='dt-days') }}</div>
     </div>
     <div class="dt-chips" role="group" aria-label="Быстрый выбор">{% for n, t_ in ((3, '3 дня'), (7, 'Неделя'), (14, 'Две недели'), (30, 'Месяц')) %}<button type="button" class="chip{{ ' on' if n == 7 }}" data-dt-days="{{ n }}">{{ t_ }}</button>{% endfor %}</div>

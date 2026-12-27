@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS party_vote_ballots (    -- голоса: один н�
 );
 """
 MIN_OPTIONS, MAX_OPTIONS = 2, 6
-Q_MAX, OPT_MAX = 120, 60
+Q_MAX, OPT_MAX = 150, 75
 SHOW_RESULT = 25          # сколько секунд итог держится на экранах после закрытия
 TS = "%Y-%m-%d %H:%M:%S"
 

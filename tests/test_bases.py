@@ -195,5 +195,5 @@ with A.app.test_request_context("/"):
 ok("Эльдара" in ctx["html"] and "Скрытый НПС" not in ctx["html"], "телевизор — глазами игроков")
 ok(A.special("base") is B and B.summary_of(BASE) == "База: 3 вида", "special() и подпись в списках")
 h = gm.get("/wiki").get_data(as_text=True)
-ok("/base/new" in h, "кнопка «+ База» на главной вики")
+ok("/base/new" in h, "кнопка «Новая база» на главной вики")
 print("ALL OK")

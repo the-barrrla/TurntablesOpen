@@ -59,20 +59,20 @@ window.VTTSecret = function (api) {
     cur = o;
     var isNew = !o.id, k = o.k, st = o.state || '';
     var h = '<h2>' + ic(ICON[k]) + ' ' + KIND[k] + (isNew ? ': новая запись' : '') + '</h2><form class="vtt-secform">' +
-      field('Название', '<input name="name" maxlength="60" value="' + esc(o.name || '') + '" placeholder="' + KIND[k] + '">') +
+      field('Название', '<input name="name" maxlength="75" value="' + esc(o.name || '') + '" placeholder="' + KIND[k] + '">') +
       '<div class="row">' + field('Сл заметить', '<input name="dc" type="number" min="0" max="40" inputmode="numeric" value="' + (o.dc || '') + '" placeholder="не проверять">') +
       field('Чем', '<select name="find"><option value="per">пассивное Восприятие</option><option value="inv"' + (o.find === 'inv' ? ' selected' : '') + '>пассивный Анализ</option></select>') +
       '<label class="switch sw-line"><input type="checkbox" name="vis"' + (o.vis === 'all' ? ' checked' : '') + '><span class="slider"></span> Видят все</label></div>' +
-      field('Что видит заметивший (уйдёт ему тайным посланием)', '<textarea name="text" rows="2" maxlength="600" placeholder="Плита чуть выше соседних">' + esc(o.text || '') + '</textarea>');
-    if (k === 'trap') h += field('Эффект (подсказка вам, когда сработает)', '<textarea name="effect" rows="2" maxlength="300" placeholder="спасбросок Ловкости Сл 15, 2к10 колющего">' + esc(o.effect || '') + '</textarea>') +
-      field('Что происходит (видите только вы)', '<textarea name="note" rows="' + (o.note ? 4 : 2) + '" maxlength="1200" placeholder="Плита опускается, из стен летят дротики">' + esc(o.note || '') + '</textarea>') +
+      field('Что видит заметивший (уйдёт ему тайным посланием)', '<textarea name="text" rows="2" maxlength="750" placeholder="Плита чуть выше соседних">' + esc(o.text || '') + '</textarea>');
+    if (k === 'trap') h += field('Эффект (подсказка вам, когда сработает)', '<textarea name="effect" rows="2" maxlength="360" placeholder="спасбросок Ловкости Сл 15, 2к10 колющего">' + esc(o.effect || '') + '</textarea>') +
+      field('Что происходит (видите только вы)', '<textarea name="note" rows="' + (o.note ? 4 : 2) + '" maxlength="1450" placeholder="Плита опускается, из стен летят дротики">' + esc(o.note || '') + '</textarea>') +
       '<div class="row">' + field('Сл обезвредить', '<input name="dc_disarm" type="number" min="0" max="40" inputmode="numeric" value="' + (o.dc_disarm || '') + '">') +
       '<label class="switch sw-line"><input type="checkbox" name="stop"' + (o.stop === false ? '' : ' checked') + '><span class="slider"></span> Останавливает фишку</label></div>' +
       '<p class="muted small">Сл и урон по опасности (Руководство Мастера): помеха — Сл 10–11, 1к10 на 1–4 уровнях; опасная — 12–15, 2к10; смертельная — 16–20, 4к10.</p>';
     if (k === 'cache') h += '<div class="row"><label class="switch sw-line"><input type="checkbox" name="locked"' + (o.locked ? ' checked' : '') + '><span class="slider"></span> Заперт</label>' +
       field('Сл взлома', '<input name="dc_pick" type="number" min="0" max="40" inputmode="numeric" value="' + (o.dc_pick || '') + '">') + '</div>' +
       '<div class="row vtt-coins">' + COINS.map(function (c) { return field(c[1], '<input name="c_' + c[0] + '" type="number" min="0" inputmode="numeric" value="' + (((o.coins || {})[c[0]]) || '') + '">'); }).join('') + '</div>' +
-      field('Предметы, по одному в строке («Зелье лечения ×2»)', '<textarea name="items" rows="3" placeholder="Зелье лечения ×2">' + esc((o.items || []).map(function (i) { return i[0] + (i[1] > 1 ? ' ×' + i[1] : ''); }).join('\n')) + '</textarea>') +
+      field('Предметы, по одному в строке («Зелье лечения ×2»)', '<textarea name="items" rows="3" data-max-rows="30" placeholder="Зелье лечения ×2">' + esc((o.items || []).map(function (i) { return i[0] + (i[1] > 1 ? ' ×' + i[1] : ''); }).join('\n')) + '</textarea>') +
       '<p class="muted small">При открытии содержимое уходит в общую «Добычу» отряда.</p>';
     if (k === 'lever' && !isNew) h += '<div class="vtt-links"><b>Связи рычага</b>' + ((o.links || []).length ? '<ul>' + o.links.map(function (l, i) { return '<li>' + esc(l.text || l.t) + ' <button type="button" class="linkbtn danger" data-sd="unlink" data-i="' + i + '">убрать</button></li>'; }).join('') + '</ul>' : '<p class="muted small">Связей пока нет.</p>') +
       '<div class="row"><button type="button" class="btn btn-small btn-ghost" data-sd="link">Связать: показать на поле…</button>' + (api.selected().length ? '<button type="button" class="btn btn-small btn-ghost" data-sd="linktok">Показать выбранные фишки (' + api.selected().length + ')</button>' : '') + '</div></div>';

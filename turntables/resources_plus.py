@@ -688,7 +688,7 @@ def install(a):
         if not 1 <= d4 <= 4:
             return fail("На к4 выпадает от 1 до 4.")
         sign = "+" if request.form.get("sign") == "+" else "−"
-        who = " ".join((request.form.get("who") or "").split())[:40]
+        who = " ".join((request.form.get("who") or "").split())[:50]
         cid = ch["campaign_id"]
         cb, row = a.combat_row_of(cid, f"pc:{chid}")
         econ = json.loads(row["econ"] or "{}") if row else {}

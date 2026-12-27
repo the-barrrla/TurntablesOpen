@@ -524,7 +524,7 @@ def install(a):
         if p:
             keep = {k: p[k] for k in ("icon", "mat", "size", "thr", "dc", "res", "vuln", "imm") if p[k]}
             return p["name"], p["ac"], p["hp"], dict(keep, preset=p["key"], build=p["build"])
-        name = " ".join(f.get("name", "").split())[:60]
+        name = " ".join(f.get("name", "").split())[:75]
         mat = f.get("mat") if f.get("mat") in D.MATERIALS else "wood"
         size = f.get("size") if f.get("size") in D.SIZES else "medium"
         ac = num(f.get("ac"), 1, 40, D.MATERIALS[mat][1])

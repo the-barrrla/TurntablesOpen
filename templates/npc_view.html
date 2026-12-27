@@ -10,7 +10,7 @@
 <p class="muted small">{% if is_admin %}<a href="{{ url_for('npc_list') }}">← Все НПС</a>&emsp;{% endif %}<a href="{{ url_for('party', cid=c.id) }}">Отряд · {{ campaign_title(c) }}</a></p>
 <div class="articlehead">
   <div class="sheet-head">
-    <div class="portrait-box">{{ npc_avatar(npc, 'portrait') }}</div>
+    <div class="portrait-box"><span class="pframe pframe-box">{{ npc_avatar(npc, 'portrait') }}</span></div>
     <div>
       <span class="cat">НПС</span>
       <h1>{% if npc.name %}<span class="{{ 'gm-hidden' if 'name' not in npc.revealed }}">{{ npc.name }}</span>{% else %}???{% endif %}
@@ -21,7 +21,7 @@
   </div>
   {% if is_admin %}
   <div class="actions">
-    <a class="btn btn-small" href="{{ url_for('npc_edit', nid=npc.id) }}">✎ Редактировать / что показывать</a>
+    <a class="btn btn-small" href="{{ url_for('npc_edit', nid=npc.id) }}">{{ icon('u-edit') }} Изменить и что показывать</a>
     {% if npc.pal %}<a class="btn btn-small btn-ghost" href="{{ url_for('pal_sheet', nid=npc.id) }}">{{ icon('u-users') }} Лист напарника</a>
     {% elif pals_on(npc.campaign_id) %}<button type="button" class="btn btn-small btn-ghost" data-pal-open="{{ url_for('pal_form', npc=npc.id) }}">{{ icon('u-users') }} Сделать напарником</button>{% endif %}
     <form method="post" action="{{ url_for('npc_delete', nid=npc.id) }}" class="inline" data-sure="Удалить НПС?">
@@ -43,7 +43,7 @@
       <td><form method="post" action="{{ url_for('npc_attitude', nid=npc.id) }}" class="row ctl-row">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="who" value="{{ who }}">
         <select name="to" aria-label="{{ wname }}: новое отношение">{% for k, n in attitude_names.items() %}<option value="{{ k }}" {{ 'selected' if k == cur }}>{{ n }}</option>{% endfor %}</select>
-        <input name="why" maxlength="160" placeholder="почему (в историю)" aria-label="{{ wname }}: почему"><button class="btn btn-small">OK</button></form></td></tr>
+        <input name="why" maxlength="200" placeholder="почему (в историю)" aria-label="{{ wname }}: почему"><button class="btn btn-small">OK</button></form></td></tr>
     {% endfor %}
   </table>
   <details><summary class="small">Сл просьб по отношению (Руководство Мастера)</summary>
@@ -78,7 +78,7 @@
           <label><input type="radio" name="mode" value="own" {{ 'checked' if pp_own }}><span>Своё число</span></label>
         </div>
         <div class="npc-pp-row">
-          <label class="lp-search npc-pp-stat">{{ icon('u-search') }}<input type="search" name="statblock" maxlength="80" autocomplete="off" placeholder="Найти существо: ветеран, шпион…" aria-label="Статблок из бестиария" data-suggest-src="{{ url_for('bestiary_picker') }}" value="{{ bestiary_name(nd.statblock) if nd.statblock else '' }}"></label>
+          <label class="lp-search npc-pp-stat">{{ icon('u-search') }}<input type="search" name="statblock" maxlength="100" autocomplete="off" placeholder="Найти существо: ветеран, шпион…" aria-label="Статблок из бестиария" data-suggest-src="{{ url_for('bestiary_picker') }}" value="{{ bestiary_name(nd.statblock) if nd.statblock else '' }}"></label>
           <input class="npc-pp-own" type="number" name="pp" min="1" max="40" inputmode="numeric" placeholder="{{ npp[0] if npp[0] is not none else 10 }}" aria-label="Пассивное Восприятие: своё число" value="{{ nd.pp if pp_own else '' }}">
           <button class="btn">Сохранить</button>
         </div>

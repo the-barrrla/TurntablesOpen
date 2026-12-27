@@ -18,6 +18,7 @@ from collections import Counter
 from flask import abort, g, has_app_context, redirect, render_template, request
 
 from turntables import dnd_data as D
+from turntables import homebrew as HB
 from turntables import proficiencies as P
 from turntables import tool_uses_data as T
 
@@ -37,7 +38,7 @@ CREATE TRIGGER IF NOT EXISTS tool_edits_gone AFTER DELETE ON campaigns BEGIN DEL
 """
 SKILL = {s["id"]: s["name"] for s in D.SKILLS}
 SKILL_AB = {s["id"]: s["ability"] for s in D.SKILLS}
-NAME_MAX, TEXT_MAX = 80, 400
+NAME_MAX, TEXT_MAX = 100, 500
 
 
 def low(s):
@@ -110,6 +111,23 @@ def install(a):
         """Все записи: книга и инструменты справочника, которых в книге нет (свои)."""
         more = dict.fromkeys(T.entry_id(k) for k, r in P.index().items() if r["kind"] == "tool")
         return [t["id"] for t in T.TOOLS] + [e for e in more if e not in T.TOOLS_BY_ID]
+
+    def own_shared():
+        """Свои инструменты Мастера внутри общих записей («Музыкальный инструмент», «Игровой набор»): [(id, название, запись)].
+        Дела у них общие, а название, цена и описание — свои. Чужие предложения «ждёт Мастера» сюда не попадают."""
+        hide, out = HB.unseen(), []
+        for r in P.index().values():
+            i = r["id"].removeprefix("tool:")
+            if r["kind"] == "tool" and i not in T.OF and T.entry_id(i) != i and ("item", i) not in hide:
+                out.append((i, r["name"], T.entry_id(i)))
+        return out
+
+    def about(tool):
+        """Вещь справочника за инструментом: у своего — цена, вес и описание, у книжного — описание, если Мастер его правил."""
+        rec = HB.record("item", tool) or {}
+        own, w = bool(rec.get("own")), rec.get("weight")
+        return {"facts": ", ".join(x for x in (rec.get("cost"), f"{w:g} фнт." if w else "") if x) if own else "",
+                "desc": (rec.get("desc") or "") if own or "desc" in (rec.get("edited") or []) else ""}
 
     # ------------------------------------------------------------------ герой
     def experts(calc):
@@ -228,11 +246,11 @@ def install(a):
     def heroes(cid):
         return a.load_characters("c.campaign_id = ? AND c.owner_id IS NOT NULL AND c.status != 'dead'", (cid,)) if cid else []
 
-    def who_has(cid, eid):
-        """Кто в отряде владеет: [{"id", "name", "tool", "x2", "bag", "bonus"}], сильные сверху."""
+    def who_has(cid, eid, tool=None):
+        """Кто в отряде владеет: [{"id", "name", "tool", "x2", "bag", "bonus"}], сильные сверху. tool — именно этим из общей записи."""
         out = []
         for ch in heroes(cid):
-            t = next((t for t in owned(ch) if t["eid"] == eid), None) if ch["calc"]["abilities"] else None
+            t = next((t for t in owned(ch) if t["eid"] == eid and tool in (None, t["id"])), None) if ch["calc"]["abilities"] else None
             if t:
                 ab = entry(eid, cid)["ab"]
                 r = rows_of(ch, t["id"])[f"tl:{t['id']}:{ab}"]
@@ -246,14 +264,17 @@ def install(a):
             for ch in heroes(cid):
                 for eid in {t["eid"] for t in owned(ch, [])} if ch["calc"]["abilities"] else ():
                     party.setdefault(eid, []).append(ch["name"])
-        return [dict(entry(e, cid, gm), who=party.get(e, [])) for e in all_ids()]
+        return [dict(entry(e, cid, gm), who=party.get(e, [])) for e in all_ids() if ("item", e) not in HB.unseen()]
 
     def card(eid, cid, gm, ch=None, tool=None):
-        """Окно инструмента: запись и, если открыли с листа, числа героя."""
-        e = entry(eid, cid, gm)
+        """Окно инструмента: запись и, если открыли с листа, числа героя. tool без героя — свой инструмент общей записи."""
+        e, part = entry(eid, cid, gm), bool(tool and tool != eid and not ch)
         out = {"e": e, "cid": cid, "gm": gm, "ch": ch, "abilities": list(T.AB_NAME.items()), "rows": {}, "tool": tool or eid, "skills": SKILL,
-               "members": [P.index()["tool:" + k]["name"] for k in e["covers"] if "tool:" + k in P.index()] if len(e["covers"]) > 1 else [],
-               "pens": gm and camp_of(cid) is not None, "party": who_has(cid, eid) if gm and not ch else []}
+               "members": [P.index()["tool:" + k]["name"] for k in e["covers"] if "tool:" + k in P.index()] + [n for _, n, x in own_shared() if x == eid]
+               if len(e["covers"]) > 1 and not part else [], "about": about(tool or eid), "part": part,
+               "pens": gm and camp_of(cid) is not None and not part, "party": who_has(cid, eid, tool if part else None) if gm and not ch else []}
+        if part:
+            out["name"] = P.index()["tool:" + tool]["name"]
         if ch:
             got = next((t for t in owned(ch) if t["id"] == tool), None)
             rows = rows_of(ch, tool, gm=gm)
@@ -263,17 +284,20 @@ def install(a):
 
     def ref_card(eid, ctx):
         """Запись раздела «Инструменты» справочника (reference.record). На телевизоре — как у игроков."""
+        camp, tool = ctx.get("camp"), None
         if eid not in all_ids():
-            return None
-        camp = ctx.get("camp")
-        return card(eid, camp["id"] if camp else 0, bool(ctx.get("gm") and not ctx.get("tv")))
+            tool, eid = eid, next((e for i, _, e in own_shared() if i == eid), None)
+            if not eid:
+                return None
+        return card(eid, camp["id"] if camp else 0, bool(ctx.get("gm") and not ctx.get("tv")), tool=tool)
 
     def ref_items(ctx):
         """Список раздела «Инструменты»: (id, название, группа, первые дела)."""
         camp = ctx.get("camp")
         order = [*P.TOOL_GROUPS, "own"]
         return sorted([(e["id"], e["name"], group_key(e["covers"][0]), ", ".join(low(d["name"]) for d in e["deeds"][:2]))
-                for e in (entry(i, camp["id"] if camp else 0, bool(ctx.get("gm"))) for i in all_ids())], key=lambda x: (order.index(x[2]), x[1]))
+                for e in (entry(i, camp["id"] if camp else 0, bool(ctx.get("gm"))) for i in all_ids())]
+                + [(i, n, group_key(i), "") for i, n, _ in own_shared()], key=lambda x: (order.index(x[2]), x[1]))
 
     API.update(card=ref_card, table=table, items=ref_items)
     app.jinja_env.globals.update(tool_chips=chips, tool_paper=paper, tool_abilities=list(T.AB_NAME.items()))
@@ -287,7 +311,7 @@ def install(a):
         if ch and (not a.sees_all(ch) or not ch["calc"]["abilities"]):
             abort(403)
         key = T.entry_id(eid)
-        if key not in all_ids():
+        if key not in all_ids() or not ch and ("item", eid) in HB.unseen():
             abort(404)
         camp = None if ch else a.preferred_campaign()
         cid = ch["campaign_id"] if ch else (request.args.get("c", type=int) if a.is_admin() else None) or (camp["id"] if camp else 0)
@@ -378,7 +402,7 @@ def install(a):
             return {"ok": False, "error": "Выберите инструмент и отметьте, кто бросает."}, 400
         if raw and not (raw.isdigit() and 1 <= int(raw) <= 40):
             return {"ok": False, "error": "Сл — число от 1 до 40."}, 400
-        e, dc, note = entry(eid, cid, True), int(raw) if raw else None, line(f.get("note"), 200)
+        e, dc, note = entry(eid, cid, True), int(raw) if raw else None, line(f.get("note"), 240)
         deed = next((d for d in e["deeds"] if d["key"] == f.get("deed")), None)
         adv = f.get("adv") if f.get("adv") in ("adv", "dis") else ""
         keys, modes, why, to = {}, {}, {}, []

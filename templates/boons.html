@@ -59,7 +59,7 @@
       <div class="bn-tab" data-tab="own" hidden>
         <p class="muted">Дар, собранный из готовых частей. Числа сайт посчитает сам.</p>
         <div class="bn-book">
-          <button type="button" class="bn-card bn-new" data-bn-own=""><i class="bn-ic" aria-hidden="true">{{ icon('u-plus') }}</i><span><b>Новый дар</b></span></button>
+          <button type="button" class="bn-card bn-new" data-bn-own=""><i class="bn-ic" aria-hidden="true">{{ icon('u-plus') }}</i><span><b>Свой дар</b></span></button>
           {% for b in book if b.own %}
           <div class="bn-own"><button type="button" class="bn-card k-{{ b.kind }}" data-bn-give="{{ b.key }}"><i class="bn-ic" aria-hidden="true">{{ icon(b.icon) }}</i><span><b>{{ b.name }}</b><small>{{ b.line }}</small>{% if b.uses %}<small class="bn-uses">{{ b.uses }}</small>{% endif %}</span></button>
             <button type="button" class="btn btn-ghost icon-btn" data-bn-own="{{ b.own }}" aria-label="Изменить: {{ b.name }}" data-tip="Изменить">{{ icon('u-edit') }}</button></div>

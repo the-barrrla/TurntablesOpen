@@ -161,7 +161,7 @@ edit(f"p:own-{sid}", full="Вода поёт громче.")
 edit(f"p:own-{sid}", components="С", duration="Концентрация, вплоть до 1 минуты", time="1 минута")
 t = page(gm, f"/ref/spells/own-{sid}")
 own = D.SPELLS_BY_ID[f"own-{sid}"]
-ok((own["components"], own["concentration"], own["time"]) == ("С", True, "1 минута") and "Изменено Мастером" not in t, "у своего — тоже, без пометки")
+ok((own["components"], own["concentration"], own["time"]) == ("С", True, "1 минута") and "hb-tag-edit" not in t, "у своего — тоже, без пометки")
 ok("Вода поёт громче." in page(gm, f"/ref/spells/own-{sid}") and "громче" in q("SELECT data FROM own_spells WHERE id = ?", (sid,))[0]["data"], "поправлено в нём самом")
 
 # --- вещь: справочник, все герои, добыча; своё название и своя заметка не меняются ---

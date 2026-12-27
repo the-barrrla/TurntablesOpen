@@ -6,6 +6,6 @@
     <label class="aff-f"><span>Сколько доз</span><input name="qty" type="number" min="1" max="99" inputmode="numeric" value="1" required></label>
   </div>
   {{ ap.toggle('shut', 'Неопознанный: игрок не знает, что внутри') }}
-  <label class="aff-f" data-aff-if="shut=1"><span>Что видит игрок</span><input name="shown" maxlength="80" autocomplete="off" value="Мутный флакон"></label>
+  <label class="aff-f" data-aff-if="shut=1"><span>Что видит игрок</span><input name="shown" maxlength="100" autocomplete="off" value="Мутный флакон"></label>
   <div class="aff-foot"><button class="btn">Выдать</button><button type="button" class="btn btn-ghost" data-aff-go="list:psn">Отмена</button></div>
 </form>

@@ -70,7 +70,7 @@
     {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
     <input type="hidden" name="day" value="{{ picked.d }}">
     <label class="gn-f"><span>Что сказать игрокам</span>
-      <textarea name="text" rows="2" maxlength="300" class="gn-area">{{ picked.text }}</textarea>
+      <textarea name="text" rows="2" maxlength="360" class="gn-area">{{ picked.text }}</textarea>
       <small class="muted">Можно поправить: так и попадёт в лог.</small></label>
     <div class="gn-acts">
       <button class="btn btn-primary" name="to" value="all">{{ icon('u-bell') }} Объявить игрокам</button>

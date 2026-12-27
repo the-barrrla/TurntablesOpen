@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   function add(wrap, o) {
-    var list = wrap.querySelector('[data-chase-list]'), name = String(o.v || '').trim().slice(0, 60);
+    var list = wrap.querySelector('[data-chase-list]'), name = String(o.v || '').trim().slice(0, 75);
     if (!name) return;
     var same = [].filter.call(list.querySelectorAll('.chase-foe-row'), function (r) {
       return r.querySelector('[name=foe_name]').value.toLowerCase() === name.toLowerCase();

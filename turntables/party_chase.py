@@ -147,7 +147,7 @@ def install(a):
                                 "pos": start_pos(f.get(f"pos_pc_{v}"), side, gap), **CR.gait(S.as_dict(ch["calc"].get("speeds")) or {"walk": ch["calc"].get("speed")}), "free": free_dashes(con, nums),
                                 "dashes": 0, "exh": CR.tired_already(a, f"pc:{ch['id']}"), "out": False, "pp": int(ch["calc"].get("passive") or 10), "con": con})
             for i, name in enumerate(f.getlist("foe_name")):
-                name = " ".join(name.split())[:60]
+                name = " ".join(name.split())[:75]
                 if not name:
                     continue
                 mon = a.bestiary.get((f.getlist("foe_ref") + [""] * 99)[i], get_db()) or next(

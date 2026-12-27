@@ -1,4 +1,4 @@
-"""Раздел Мастера «Книги» в настоящем браузере: «+ Полка» создаёт полку, сразу открывает её с курсором в названии,
+"""Раздел Мастера «Книги» в настоящем браузере: «Новая полка» создаёт полку, сразу открывает её с курсором в названии,
 новое название сохраняется; рядом уже есть полка — создаётся ещё одна. На компьютере и на телефоне.
 Запросы к серверу без браузера — tests/test_books.py.
 Запускается отдельно: python tests/browser_books.py (нужен playwright; берётся системный Edge, если встроенного Chromium нет).
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
             was = shelves()
             g.goto(f"{BASE}/campaign/{cid}/books"); g.wait_for_load_state("networkidle")
             g.click("[data-new=shelf]"); g.wait_for_timeout(1000)
-            ok(shelves() == was + ["Новая полка"], f"{w}: «+ Полка» создаёт одну полку: {shelves()}")
+            ok(shelves() == was + ["Новая полка"], f"{w}: «Новая полка» создаёт одну полку: {shelves()}")
             ok(g.locator(".tome-she [name=name]").is_visible(), f"{w}: новая полка сразу открыта")
             ok(g.evaluate("document.activeElement.name") == "name", f"{w}: курсор стоит в названии")
             g.keyboard.type(name); g.wait_for_timeout(1200)      # старое название выделено: набранное его заменяет

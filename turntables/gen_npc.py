@@ -364,7 +364,7 @@ def install(a, K):
         a.get_campaign(cid)
         f, db = request.form, a.get_db()
         back = params(f)["args"]
-        name = K.line(f, "t_name", 80)
+        name = K.line(f, "t_name", 100)
         if not name:
             flash("Впишите имя — НПС без имени не создаётся.", "error")
             return redirect(url_for("gen_npc", cid=cid, **back))
@@ -372,9 +372,9 @@ def install(a, K):
         sx = f.get("npc_sex") if f.get("npc_sex") in G.SEX_WORD else ""
         mood = f.get("npc_mood") if f.get("npc_mood") in a.NPC_ATTITUDES else ""
         text = lambda k, n=300: K.line(f, "t_" + k, n)  # noqa: E731  (строки карточки — с приставкой: без неё имена совпали бы с бросками)
-        extra = {"age": text("age", 60), "occupation": text("occ", 120), "location": text("location", 120), "attitude": mood,
+        extra = {"age": text("age", 75), "occupation": text("occ", 150), "location": text("location", 150), "attitude": mood,
                  "appearance": sentence(text(k) for k in LOOK), "personality": sentence(text(k) for k in SOUL),
-                 "gm_notes": "\n".join(f"{NOTE_LABEL[k]}: {text(k, 400)}" for k in NOTES if text(k, 400))}
+                 "gm_notes": "\n".join(f"{NOTE_LABEL[k]}: {text(k, 500)}" for k in NOTES if text(k, 500))}
         nid = K.make_npc(cid, name, race, sx, {k: v for k, v in extra.items() if v})
         db.commit()
         flash(f"НПС «{name}» создан и спрятан от игроков. Тайна и цели — в заметках Мастера.", "ok")

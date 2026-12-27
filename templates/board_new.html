@@ -9,7 +9,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="row">
     <label class="grow">Название <input name="title" maxlength="120" value="{{ form.title }}" autofocus></label>
-    <label>Раздел <input name="category" list="bdn-cats" value="{{ form.category }}" placeholder="напр. Фракции и NPC"></label>
+    <label>Раздел <input name="category" maxlength="120" list="bdn-cats" value="{{ form.category }}" placeholder="напр. Фракции и NPC"></label>
     <datalist id="bdn-cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
   </div>
   <label class="switch sw-line"><input type="checkbox" name="is_secret" value="1" {{ 'checked' if form.is_secret }}><span class="slider"></span> Пока скрыта от игроков</label>

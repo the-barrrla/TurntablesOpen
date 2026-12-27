@@ -89,7 +89,7 @@ ok(r.status_code == 200 and "Существо вашего героя" in page a
 ok(pl.get("/bestiary/m/srd:aboleth").status_code == 403 and pl.get("/bestiary/m/srd:zombie").status_code == 403, "существо не из списка героя — по-прежнему только Мастеру")
 ok(pl2.get("/bestiary/m/srd:imp").status_code == 403, "чужой игрок того же беса не видит")
 r = gm.get("/bestiary/m/srd:imp")
-ok(r.status_code == 200 and "Сделать своего на основе" in r.get_data(as_text=True) and "Существо вашего героя" not in r.get_data(as_text=True), "Мастер — обычная страница бестиария")
+ok(r.status_code == 200 and "</svg> На основе</a>" in r.get_data(as_text=True) and "Существо вашего героя" not in r.get_data(as_text=True), "Мастер — обычная страница бестиария")
 
 # --- умения: краткая строка, книга, активация
 calc = D.compute({"class": "barbarian", "subclass": "berserker", "level": 3})

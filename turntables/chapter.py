@@ -62,9 +62,9 @@ def _day(v):
 
 def clean(raw):
     r = raw if isinstance(raw, dict) else {}
-    return {"n": _number(r.get("n")), "date": _text(r.get("date"), 80),
-            "epigraph": None if r.get("epigraph") is None else _text(r.get("epigraph"), 300),
-            "next": _day(r.get("next")), "teaser": _text(r.get("teaser"), 200)}
+    return {"n": _number(r.get("n")), "date": _text(r.get("date"), 100),
+            "epigraph": None if r.get("epigraph") is None else _text(r.get("epigraph"), 360),
+            "next": _day(r.get("next")), "teaser": _text(r.get("teaser"), 240)}
 
 
 def load(row):
@@ -95,11 +95,11 @@ def install(a):
     def book_of(cid):
         """Надпись на обложке летописи — одна на кампанию; '' — без надписи."""
         row = get_db().execute("SELECT book_title FROM campaigns WHERE id = ?", (cid,)).fetchone()
-        return _text(row["book_title"], 60) if row else ""
+        return _text(row["book_title"], 75) if row else ""
 
     def prep_epigraph(s):
         try:
-            return _text((json.loads(s["prep"] or "{}") or {}).get("epigraph"), 300) if "prep" in s.keys() else ""
+            return _text((json.loads(s["prep"] or "{}") or {}).get("epigraph"), 360) if "prep" in s.keys() else ""
         except (ValueError, AttributeError):
             return ""
 
@@ -114,16 +114,16 @@ def install(a):
         if "chapter" in f:
             ch["n"] = _number(f.get("chapter"))
         if "world_date" in f:
-            ch["date"] = _text(f.get("world_date"), 80)
+            ch["date"] = _text(f.get("world_date"), 100)
         if "epigraph" in f:
-            ch["epigraph"] = _text(f.get("epigraph"), 300)
+            ch["epigraph"] = _text(f.get("epigraph"), 360)
         if "next_day" in f:
             ch["next"] = _day(f.get("next_day"))
         if "teaser" in f:
-            ch["teaser"] = _text(f.get("teaser"), 200)
+            ch["teaser"] = _text(f.get("teaser"), 240)
         db.execute("UPDATE sessions SET chapter = ? WHERE id = ?", (json.dumps(ch, ensure_ascii=False), sid))
         if "book_title" in f:
-            db.execute("UPDATE campaigns SET book_title = ? WHERE id = ?", (_text(f.get("book_title"), 60), s["campaign_id"]))
+            db.execute("UPDATE campaigns SET book_title = ? WHERE id = ?", (_text(f.get("book_title"), 75), s["campaign_id"]))
 
     def start_data(cid, number, title, ch, epigraph, resumed=False, book=None):
         out = {"number": number, "sub": title or ("Продолжаем" if resumed else "Начинаем!")}      # sub — для прежней рамки из fx.js
@@ -143,12 +143,12 @@ def install(a):
         title, epi = s["title"], epigraph_of(s, ch)
         number, book = s["number"], None
         if form is not None:
-            book = _text(form.get("book_title"), 60) if "book_title" in form else None
-            title = _text(form.get("title", title), 200)
+            book = _text(form.get("book_title"), 75) if "book_title" in form else None
+            title = _text(form.get("title", title), 240)
             number = a.int_field("number", number, 0, 9999)
             ch = dict(ch, n=_number(form.get("chapter")) if "chapter" in form else ch["n"],
-                      date=_text(form.get("world_date"), 80) if "world_date" in form else ch["date"])
-            epi = _text(form.get("epigraph"), 300) if "epigraph" in form else epi
+                      date=_text(form.get("world_date"), 100) if "world_date" in form else ch["date"])
+            epi = _text(form.get("epigraph"), 360) if "epigraph" in form else epi
         return start_data(cid, number, title, ch, epi, resumed, book)
 
     def end_scene(s):
@@ -191,8 +191,8 @@ def install(a):
         a.get_campaign(cid)
         f = request.form
         ch = clean({"n": f.get("chapter"), "date": f.get("world_date")})
-        data = start_data(cid, a.int_field("number", 1, 0, 9999), _text(f.get("title"), 200), ch, _text(f.get("epigraph"), 300),
-                          book=_text(f.get("book_title"), 60) if "book_title" in f else None)
+        data = start_data(cid, a.int_field("number", 1, 0, 9999), _text(f.get("title"), 240), ch, _text(f.get("epigraph"), 360),
+                          book=_text(f.get("book_title"), 75) if "book_title" in f else None)
         a.fx_event(cid, "tv-session-start", **data)
         get_db().commit()
         return {"ok": True}

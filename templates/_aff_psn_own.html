@@ -2,7 +2,7 @@
 <form class="aff-form" data-aff-form action="{{ url_for('psn_own', cid=c.id) }}">
   {% if own %}<input type="hidden" name="own" value="{{ own }}">{% endif %}
   <div class="aff-row3">
-    <label class="aff-f"><span>Название</span><input name="name" maxlength="60" autocomplete="off" value="{{ p.name or '' }}" required></label>
+    <label class="aff-f"><span>Название</span><input name="name" maxlength="75" autocomplete="off" value="{{ p.name or '' }}" required></label>
     <label class="aff-f aff-span-m"><span>Вид</span><select name="kind">{% for k, n in kinds %}<option value="{{ k }}"{{ ' selected' if k == p.kind }}>{{ n }}</option>{% endfor %}</select></label>
     <label class="aff-f"><span>Цена, зм</span><input name="price" type="number" min="0" max="99999" inputmode="numeric" value="{{ p.price or '' }}" placeholder="не продаётся"></label>
   </div>
@@ -25,7 +25,7 @@
     <label class="aff-f"><span>Когда действует</span><select name="at"><option value="">Сразу</option><option value="midnight"{{ ' selected' if p.at }}>В полночь</option></select></label>
   </div>
   {{ ap.toggle('wake', 'Без сознания, пока не ранят или не растолкают', p.wake) }}
-  <label class="aff-f"><span>Что чувствует герой (увидит игрок)</span><textarea name="feel" rows="2" maxlength="400">{{ feel }}</textarea></label>
+  <label class="aff-f"><span>Что чувствует герой (увидит игрок)</span><textarea name="feel" rows="2" maxlength="500">{{ feel }}</textarea></label>
   <div class="aff-foot"><button class="btn" name="do" value="save">Сохранить</button><button class="btn btn-ghost" name="do" value="use">Сохранить и отравить</button>
     {% if own %}<button type="button" class="btn btn-ghost aff-drop" data-aff-post="{{ url_for('psn_own', cid=c.id) }}" data-fields='{"do": "drop", "own": {{ own }}}'>{{ icon('u-trash') }} Удалить</button>{% endif %}
     <button type="button" class="btn btn-ghost" data-aff-go="list:psn">Отмена</button></div>

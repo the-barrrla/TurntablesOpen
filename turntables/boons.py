@@ -87,7 +87,7 @@ def _D():
     return dnd_data
 
 
-def words(v, n=120):
+def words(v, n=150):
     return " ".join(str(v or "").split())[:n] if isinstance(v, (str, int, float)) else ""
 
 
@@ -455,7 +455,7 @@ def pick_clean(key, raw, ch, items, banned=()):
 def clean_own(f):
     """Форма своего дара → описание."""
     D, kind = _D(), f.get("kind") if f.get("kind") in B.KINDS else "blessing"
-    name = words(f.get("name"), 60)
+    name = words(f.get("name"), 75)
     if not name:
         raise Stop("Впишите название дара.")
     uses = num(f.get("uses"), 0, 20, 0)
@@ -483,7 +483,7 @@ def clean_own(f):
     if uses and not any(p["k"] in B.SPENDS for p in parts):
         parts_text = "Применения тратят заклинание, кость к броску или лечение. Добавьте одну из этих частей или уберите число."
         raise Stop(parts_text)
-    text = words(f.get("text"), 600)
+    text = words(f.get("text"), 750)
     if not parts and not text:
         raise Stop("Добавьте хотя бы одну часть или опишите дар словами.")
     out = {"name": name, "kind": kind, "icon": f.get("icon") if f.get("icon") in OWN_ICONS else B.KIND_ICON[kind], "text": text, "parts": parts,
@@ -634,13 +634,13 @@ def install(a):
     def head(f):
         """Поля «от кого, за что, срок» из формы."""
         kind = f.get("term_kind") if f.get("term_kind") in ("none", "days", "event") else "none"
-        days, text = num(f.get("term_days"), 0, 36500, 0), words(f.get("term_text"), 120)
+        days, text = num(f.get("term_days"), 0, 36500, 0), words(f.get("term_text"), 150)
         if kind == "days" and not days:
             raise Stop("Впишите, на сколько дней даётся дар.")
         if kind == "event" and not text:
             raise Stop("Впишите, до какого события действует дар.")
         secret = int(bool(f.get("secret")))
-        return {"giver_kind": f.get("giver_kind") if f.get("giver_kind") in dict(B.GIVERS) else "other", "giver": words(f.get("giver"), 80), "why": words(f.get("why"), 200),
+        return {"giver_kind": f.get("giver_kind") if f.get("giver_kind") in dict(B.GIVERS) else "other", "giver": words(f.get("giver"), 100), "why": words(f.get("why"), 240),
                 "term_kind": kind, "term_days": days if kind == "days" else 0, "term_text": text if kind == "event" else "", "secret": secret,
                 "tv": int(bool(f.get("tv")) and not secret)}
 

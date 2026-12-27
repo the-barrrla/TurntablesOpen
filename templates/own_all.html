@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Всё своё · Справочник{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ asset('reference.css') }}"><link rel="stylesheet" href="{{ asset('homebrew.css') }}"><link rel="stylesheet" href="{{ asset('own-all.css') }}">{% endblock %}
+{% block content %}
+{# «Всё своё» (turntables/own_all.py): что Мастер добавил к книжному, по видам. Имя ведёт к записи, кнопка — сразу в форму. #}
+<h1><a class="ref-home" href="{{ url_for('ref_home') }}">Справочник</a> <span class="ref-sep" aria-hidden="true">/</span> Всё своё</h1>
+{% macro one(i) %}<li><a class="chip" href="{{ i.url }}">{{ i.name }}{% if i.sub %} <small class="muted">{{ i.sub }}</small>{% endif %}{% if i.state %} <span class="hb-mark{{ ' hb-mark-offer' if i.offer }}">{{ i.state }}</span>{% endif %}</a></li>{% endmacro %}
+{% for title, kinds in groups %}
+<section class="oa">
+  <h2>{{ title }}</h2>
+  <ul class="oa-list" role="list">
+    {% for k in kinds %}
+    <li class="oa-row{{ ' is-empty' if not k.n }}" id="{{ k.id }}">
+      <span class="ref-tile-ic" aria-hidden="true">{{ icon(k.icon) }}</span>
+      <h3 class="oa-t">{% if k.home %}<a href="{{ k.home }}">{{ k.title }}</a>{% else %}{{ k.title }}{% endif %}{% if k.n %} <span class="oa-n">{{ k.n }}</span>{% endif %}</h3>
+      <div class="oa-items">
+        {% if k.n %}<ul role="list">{% for i in k['items'] %}{{ one(i) }}{% endfor %}</ul>
+        {% if k.more %}<details class="oa-more"><summary>Ещё {{ k.more|length }}</summary><ul role="list">{% for i in k.more %}{{ one(i) }}{% endfor %}</ul></details>{% endif %}
+        {% else %}<span class="muted small">Пока нет</span>{% endif %}
+      </div>
+      {% if k.new_url %}<a class="btn btn-small btn-ghost oa-new" href="{{ k.new_url }}">{{ icon('u-plus') }} {{ k.new }}</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

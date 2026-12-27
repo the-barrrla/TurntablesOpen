@@ -17,21 +17,21 @@
     <h2>Сессия</h2>
     <div class="row">
       <label style="width:110px">Номер <input type="number" name="number" min="0" value="{{ s.number }}" {{ 'readonly' if s.status != 'planned' }}></label>
-      <label class="grow">Название <input name="title" maxlength="200" value="{{ s.title }}" placeholder="напр. Засада у моста"></label>
+      <label class="grow">Название <input name="title" maxlength="240" value="{{ s.title }}" placeholder="напр. Засада у моста"></label>
       <label>Дата игры <input name="date" maxlength="40" value="{{ s.date }}" placeholder="12.10.2026"></label>
     </div>
     <label>Эпиграф или «Ранее…» (необязательно; на заставке — под названием и датой)
-      <input name="epigraph" maxlength="300" value="{{ prep.epigraph }}" placeholder="Ранее: отряд нашёл карту маяка…"></label>
+      <input name="epigraph" maxlength="360" value="{{ prep.epigraph }}" placeholder="Ранее: отряд нашёл карту маяка…"></label>
     {# заставка «Новая глава» (turntables/chapter.py) #}
     {% set chf = chapter_form(c.id, s) %}
     <div class="row">
       <label style="width:110px">Глава <input type="number" name="chapter" min="0" max="9999" value="{{ chf.n }}" placeholder="{{ s.number }}" inputmode="numeric"></label>
-      <label class="grow">Дата в мире <input name="world_date" maxlength="80" value="{{ chf.date }}" placeholder="{{ chf.date_auto or 'календарь мира не задан' }}"></label>
+      <label class="grow">Дата в мире <input name="world_date" maxlength="100" value="{{ chf.date }}" placeholder="{{ chf.date_auto or 'календарь мира не задан' }}"></label>
     </div>
-    <label>Надпись на обложке летописи (необязательно, одна на всю кампанию) <input name="book_title" maxlength="60" value="{{ chf.book }}" placeholder="напр. {{ c.name }}"></label>
+    <label>Надпись на обложке летописи (необязательно, одна на всю кампанию) <input name="book_title" maxlength="75" value="{{ chf.book }}" placeholder="напр. {{ c.name }}"></label>
     <p class="muted small">Для заставки «Новая глава»: летопись раскрывается, на странице — глава, название, дата в мире и эпиграф. Главу и дату можно не заполнять: сайт подставит номер сессии и день из календаря мира на момент начала игры. Без надписи на обложке — только герб. Поправить всё это можно и в окне «Начать сессию».</p>
     <div class="row">
-      <label class="grow">Фраза-тизер в конце сессии (необязательно) <input name="teaser" maxlength="200" value="{{ chf.teaser }}" placeholder="Кто-то стучит в дверь таверны…"></label>
+      <label class="grow">Фраза-тизер в конце сессии (необязательно) <input name="teaser" maxlength="240" value="{{ chf.teaser }}" placeholder="Кто-то стучит в дверь таверны…"></label>
     </div>
     <p class="muted small">Для заставки конца сессии: летопись закрывается, под ней — ваша фраза и «Продолжение следует…». Поправить можно и в окне «Завершить сессию».</p>
   </section>
@@ -70,8 +70,8 @@
             <label class="grow">Обложка <select name="song_cover" data-files="image" data-value="{{ prep.song.cover or '' }}"><option value="">из файла песни</option></select></label>
           </div>
           <div class="row">
-            <label class="grow">Название <input name="song_title" maxlength="120" value="{{ prep.song.title }}" data-meta="title"></label>
-            <label class="grow">Исполнитель <input name="song_artist" maxlength="120" value="{{ prep.song.artist }}" data-meta="artist"></label>
+            <label class="grow">Название <input name="song_title" maxlength="150" value="{{ prep.song.title }}" data-meta="title"></label>
+            <label class="grow">Исполнитель <input name="song_artist" maxlength="150" value="{{ prep.song.artist }}" data-meta="artist"></label>
           </div>
           <div class="row">
             <label>Начать с секунды <input type="number" name="song_start" min="0" step="0.5" value="{{ prep.song.start }}" style="width:90px"></label>

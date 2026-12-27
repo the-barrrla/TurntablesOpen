@@ -5,7 +5,7 @@
     <div class="aff-row2">
       <label class="aff-f"><span>Яд</span><select name="psn">{% for name, opts in groups %}<optgroup label="{{ name }}">{% for o in opts %}<option value="{{ o.p.id }}"{{ ' selected' if o.p.id == p.id }} data-set="{{ o.set|tojson|forceescape }}">{{ o.p.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
       <label class="aff-f"><span>Как попал</span><select name="way" data-aff-val="way">{% for k, n in ways.items() %}<option value="{{ k }}"{{ ' selected' if k == say.way }}>{{ n }}</option>{% endfor %}</select></label>
-      <label class="aff-f aff-span"><span>Откуда (для вас)</span><input name="src" maxlength="120" autocomplete="off" value="{{ src }}" placeholder="Вино старосты"></label>
+      <label class="aff-f aff-span"><span>Откуда (для вас)</span><input name="src" maxlength="150" autocomplete="off" value="{{ src }}" placeholder="Вино старосты"></label>
     </div>
     <p class="aff-sum"><b data-aff-set="save"></b> <span data-aff-set="brief"></span> <span class="aff-tip" data-aff-set="tip"></span></p>
     <fieldset class="aff-f"><legend>Когда подействует</legend>

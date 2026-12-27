@@ -776,7 +776,7 @@ def install(a):
             db.execute("UPDATE vtt_ops SET undone = 2 WHERE map_id = ? AND undone = 1", (mid,))
         rev = db.execute("INSERT INTO vtt_ops (map_id, user_id, kind, obj, before, after, label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                          (mid, (a.current_user() or {"id": None})["id"], kind, json.dumps(sorted(ids)), json.dumps(before or {}, ensure_ascii=False),
-                          json.dumps(after or {}, ensure_ascii=False), label[:200], now())).lastrowid
+                          json.dumps(after or {}, ensure_ascii=False), label[:240], now())).lastrowid
         db.execute("UPDATE campaign_maps SET rev = ?, updated_at = ? WHERE id = ?", (rev, now(), mid))
         if ids:
             db.execute(f"UPDATE vtt_tokens SET rev = ?, updated_at = ? WHERE id IN ({','.join('?' * len(ids))})", (rev, now(), *ids))
@@ -951,7 +951,7 @@ def install(a):
             abort(403)
         f, db = request.form, get_db()
         mode = f.get("mode", "image")
-        title = " ".join((f.get("title") or "").split())[:80]
+        title = " ".join((f.get("title") or "").split())[:100]
         summary = ""
         back = url_for("campaign_map", cid=cid, tab="fields")
 
@@ -977,18 +977,17 @@ def install(a):
             ext = up.filename.rsplit(".", 1)[-1].lower() if up and "." in up.filename else ""
             if not up or ext not in vtt_walls.UVTT_EXT:
                 return bad("Выберите файл Universal VTT: " + ", ".join("." + e for e in vtt_walls.UVTT_EXT) + ".")
-            mid, note = K.import_uvtt(cid, title or os.path.splitext(os.path.basename(up.filename))[0][:80] or "Поле", up.read(vtt_walls.MAX_UVTT + 1), up.filename)
+            mid, note, over = K.import_uvtt(cid, title or os.path.splitext(os.path.basename(up.filename))[0][:100] or "Поле", up.read(vtt_walls.MAX_UVTT + 1), up.filename)
             if mid is None:
                 return bad(note)
-            if request.headers.get("X-Requested-With") != "fetch":
-                a.flash(note, "ok")
-            summary = note
+            a.flash(note, "warn" if over else "ok")      # и при загрузке с процентами: следом откроется поле и покажет, что взято из файла;
+            summary = note                               # строка с оговорками не гаснет сама — её закрывают
         else:
             up = request.files.get("file")
             if not (up and up.filename):
                 up = a.picked_session_file(f, cid, ("image", "video")) or up      # «Из файлов сессий» (session_prep.py)
             ext = up.filename.rsplit(".", 1)[-1].lower() if up and "." in up.filename else ""
-            name = title or os.path.splitext(os.path.basename(up.filename))[0][:80] or "Поле"
+            name = title or os.path.splitext(os.path.basename(up.filename))[0][:100] or "Поле"
             if ext in K.video_ext:
                 mid, err = K.video_field(cid, name, up, ext)
             else:
@@ -998,7 +997,7 @@ def install(a):
             if err:
                 return bad(err)
         if f.get("folder"):
-            db.execute("UPDATE campaign_maps SET folder = ? WHERE id = ?", (" ".join(f.get("folder").split())[:60], mid))
+            db.execute("UPDATE campaign_maps SET folder = ? WHERE id = ?", (" ".join(f.get("folder").split())[:75], mid))
         db.commit()
         url = url_for("campaign_map", cid=cid, f=mid)
         if request.headers.get("X-Requested-With") == "fetch":
@@ -1010,7 +1009,7 @@ def install(a):
         ext = src["file"].rsplit(".", 1)[-1]
         with open(os.path.join(a.MAP_DIR, src["file"]), "rb") as fh:
             data = fh.read()
-        mid = save_field(src["campaign_id"], title[:80], data, ext, aligned=True, grid_px=src["grid_px"])
+        mid = save_field(src["campaign_id"], title[:100], data, ext, aligned=True, grid_px=src["grid_px"])
         st = jload(src["settings"])
         for k in ("ops_floor", "fog_seq", "fog_pub", "pause", "vis_key", "vis_rev"):
             st.pop(k, None)
@@ -1046,11 +1045,11 @@ def install(a):
         fetch = request.headers.get("X-Requested-With") == "fetch"
         go = url_for("campaign_map", cid=cid, tab="fields") if f.get("back") == "lib" else url_for("campaign_map", cid=cid, f=mid)
         if act == "rename":
-            db.execute("UPDATE campaign_maps SET title = ? WHERE id = ?", (" ".join((f.get("title") or "").split())[:80] or m["title"], mid))
+            db.execute("UPDATE campaign_maps SET title = ? WHERE id = ?", (" ".join((f.get("title") or "").split())[:100] or m["title"], mid))
             if a.veil_map_form(m, f) and m["published"]:
                 a.log_event(cid, "🗺 Известно название поля: «" + db.execute("SELECT title FROM campaign_maps WHERE id = ?", (mid,)).fetchone()[0] + "»", kind="note")
         elif act == "folder":
-            db.execute("UPDATE campaign_maps SET folder = ? WHERE id = ?", (" ".join((f.get("folder") or "").split())[:60], mid))
+            db.execute("UPDATE campaign_maps SET folder = ? WHERE id = ?", (" ".join((f.get("folder") or "").split())[:75], mid))
         elif act == "prepared":
             db.execute("UPDATE campaign_maps SET prepared = ? WHERE id = ?", (1 if f.get("on") == "1" else 0, mid))
         elif act == "pause":             # «Пауза движения»: фишки игроков замирают, Мастер двигает что угодно
@@ -1377,11 +1376,11 @@ def install(a):
                 one = dict(sets)
                 data = jload(r["data"])
                 if "name" in f and r["actor"].split(":")[0] not in ("pc", "npc"):
-                    one["name"] = " ".join(f.get("name").split())[:60] or r["name"]
+                    one["name"] = " ".join(f.get("name").split())[:75] or r["name"]
                 if "label" in f:
                     one["label"] = re.sub(r"[^\w]", "", f.get("label"))[:4]
                 if "note" in f:
-                    data["note"] = f.get("note").strip()[:500]
+                    data["note"] = f.get("note").strip()[:600]
                 if f.get("allow") in ("0", "1"):          # «Разрешить ход сейчас»: одно перемещение вне очереди
                     data["allow_once"] = 1 if f.get("allow") == "1" else 0
                     label = "ход вне очереди разрешён" if data["allow_once"] else "ход вне очереди снят"
@@ -1745,7 +1744,7 @@ def install(a):
             write_op(refresh(t["map_id"]), "del", [t["id"]], {t["id"]: dict(t)}, {t["id"]: None}, f"Убрано: {token_name(t)}")
 
     a.vtt_drop_actor = drop_actor
-    a.vtt_blank_field = lambda cid, title, cols, rows, pattern: save_field(cid, title[:80], blank_image(cols, rows, pattern), "png", aligned=True, grid_px=70.0, fog="none")
+    a.vtt_blank_field = lambda cid, title, cols, rows, pattern: save_field(cid, title[:100], blank_image(cols, rows, pattern), "png", aligned=True, grid_px=70.0, fog="none")
     vtt_play.install(a, K)
     vtt_fog.install(a, K)
     vtt_walls.install(a, K)

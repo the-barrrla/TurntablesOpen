@@ -20,7 +20,7 @@
         <span class="mc-check" aria-hidden="true">✓</span></label>
       {% endfor %}
     </div>
-    <textarea name="body_{{ i }}" rows="4" maxlength="4000" placeholder="{{ 'Вы слышите шёпот за стеной…' if not i else 'Другим — другой текст' }}" aria-label="Текст для группы {{ i + 1 }}"></textarea>
+    <textarea name="body_{{ i }}" rows="4" maxlength="5000" placeholder="{{ 'Вы слышите шёпот за стеной…' if not i else 'Другим — другой текст' }}" aria-label="Текст для группы {{ i + 1 }}"></textarea>
   </fieldset>
   {% endfor %}
   <button type="button" class="btn btn-small btn-ghost msg-group-add">+ Другим игрокам — другой текст</button>
@@ -38,7 +38,7 @@
       <label><input type="radio" name="sign_mode" value="npc"{{ ' checked' if request.args.get('sign') }}><span>От лица…</span></label>
       {% set lf = faction_letters(c.id) %}{% if lf %}<label><input type="radio" name="sign_mode" value="faction"{{ ' checked' if request.args.get('faction') }}><span>Фракция</span></label>{% endif %}
     </div>
-    <input name="sign" list="msg-npcs" maxlength="80" value="{{ request.args.get('sign', '') }}" placeholder="— Трактирщик Бром" aria-label="От чьего лица">
+    <input name="sign" list="msg-npcs" maxlength="100" value="{{ request.args.get('sign', '') }}" placeholder="— Трактирщик Бром" aria-label="От чьего лица">
     {% if lf %}<select name="faction" aria-label="От какой фракции">{% for x in lf %}<option value="{{ x.id }}" data-face="{{ x.face }}" data-crest="{{ x.crest }}"{{ ' selected' if x.id|string == request.args.get('faction') }}>{{ x.name }}{% if not x.known %} (отряд не знает){% elif x.face != x.name %} (подпись «{{ x.face }}»){% endif %}</option>{% endfor %}</select>{% endif %}
     <datalist id="msg-npcs">{% for n in npc_names %}<option value="— {{ n }}">{% endfor %}</datalist>
   </div>

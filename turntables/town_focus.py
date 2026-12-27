@@ -108,6 +108,7 @@ def install(a):
         return was_screen(**kw)
 
     a.world_payload, a.map_copy, a.world_drop, a.tv_screen_set = on_payload, copy_map, dropped, screen_set
+    a.TV_OPEN_ENDPOINTS.add("town_close")          # телевизор берёт крупную картинку места: право проверяет сам адрес
 
     @app.route("/map/<int:mid>/focus", methods=["POST"])
     @a.admin_required

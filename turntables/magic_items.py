@@ -427,7 +427,7 @@ def form_of(rec, var=None, base=None):
     if not b and x.get("mtype") == "weapon" and x.get("damage"):        # огнестрельное: в таблице оружия его нет, числа — в самой записи
         k, b = "weapon", {"id": rec["id"], "damage": "", "dtype": "", "ranged": bool(x.get("range"))}
     weight = x["weight"] if x.get("weight") not in (None, "") else (b or {}).get("weight")
-    out = {"name": x["name"][:80], "kind": k, "qty": "1", "weight": str(weight or 0), "magic": "1",
+    out = {"name": x["name"][:100], "kind": k, "qty": "1", "weight": str(weight or 0), "magic": "1",
            "srd": b["id"] if b else rec["id"], "mid": rec["id"], "rarity": CARD_RARITY.get(x.get("rarity"), "")}
     if k == "weapon":
         props = list(b.get("props") or [])
@@ -447,7 +447,7 @@ def form_of(rec, var=None, base=None):
     if x.get("ac_bonus") and x.get("ac_condition"):
         out["ac_condition"] = x["ac_condition"]
     if x.get("effect"):
-        out.update(effect=x["effect"][:120], use_action=x.get("action") or "action")
+        out.update(effect=x["effect"][:150], use_action=x.get("action") or "action")
     if x.get("attune"):
         out["attunement"] = "1"
     if x.get("charges"):

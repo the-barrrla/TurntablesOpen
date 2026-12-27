@@ -93,7 +93,7 @@
     if (sr.bottom < 0 || sr.top > vh) { it.d.open = false; return; }      // кнопка ушла с экрана — меню закрыть
     var keep = p.scrollTop;
     p.style.maxHeight = it.mh; p.style.overflowY = it.oy;                // естественная высота
-    var h = p.offsetHeight, w = p.offsetWidth, top = sr.top + it.dy;
+    var h = p.offsetHeight, w = p.offsetWidth || it.w, top = sr.top + it.dy;
     var below = vh - GAP - (sr.bottom + it.gap), above = sr.top - it.gap - GAP;
     function limit(px) { px = Math.max(px, 96); p.style.maxHeight = px + 'px'; p.style.overflowY = 'auto'; h = Math.min(h, px); }
     if (it.side === 'below') {                                           // под кнопкой; тесно — над ней
@@ -115,7 +115,7 @@
     var s = d.querySelector(':scope > summary') || d, sr = s.getBoundingClientRect();
     var side = b.top >= sr.bottom - 1 ? 'below' : b.bottom <= sr.top + 1 ? 'above' : 'beside';
     var it = {d: d, p: p, s: s, css: p.style.cssText, mh: p.style.maxHeight, oy: p.style.overflowY, side: side,
-              dx: b.left - sr.left, dy: b.top - sr.top, gap: side === 'below' ? b.top - sr.bottom : side === 'above' ? sr.top - b.bottom : 0};
+              w: b.width, dx: b.left - sr.left, dy: b.top - sr.top, gap: side === 'below' ? b.top - sr.bottom : side === 'above' ? sr.top - b.bottom : 0};
     p.classList.add('dd-float');
     p.style.position = 'fixed'; p.style.margin = '0'; p.style.boxSizing = 'border-box';
     p.style.width = b.width + 'px'; p.style.right = 'auto'; p.style.bottom = 'auto';
@@ -138,12 +138,21 @@
     if (now || getComputedStyle(it.p).animationName === 'none') done(); else it.t = setTimeout(done, 240);
   }
 
-  document.addEventListener('toggle', function (e) {
-    var d = e.target;
-    if (!d || d.tagName !== 'DETAILS') return;
-    var it = live.filter(function (x) { return x.d === d; })[0];
-    if (!d.open) { if (it) drop(it); return; }
-    if (it) drop(it, true);                                              // открыли снова, пока доигрывало закрытие
+  // Содержимое раскрытого <details> в первый миг ещё скрыто: плавное раскрытие (motion.css, content-visibility) начинается
+  // со «скрыто», а показывает кадром позже. Скрытая панель не нарисована — проверка «накрыта ли» всегда скажет «да», —
+  // и своё место она отсчитывает от ячейки содержимого, а не от кнопки: у названия поля боя (строка display: flex)
+  // это точка справа от названия. Мерить в этот миг нельзя: ждём кадр, пока содержимое не покажется
+  function veiled(d) {
+    try { return getComputedStyle(d, '::details-content').contentVisibility === 'hidden'; } catch (e) { return false; }
+  }
+  var waits = [];                                                         // [details, номер кадра] — кто ждёт замера
+  function unwait(d) {
+    waits = waits.filter(function (w) { if (w[0] !== d) return true; cancelAnimationFrame(w[1]); return false; });
+  }
+  function measure(d, tries) {
+    unwait(d);
+    if (!d.open || !d.isConnected || live.some(function (x) { return x.d === d; })) return;
+    if (tries > 0 && veiled(d)) { waits.push([d, requestAnimationFrame(function () { measure(d, tries - 1); })]); return; }
     var p = panelOf(d); if (!p) return;
     var thaw = freeze(p), r = p.getBoundingClientRect(), vw = document.documentElement.clientWidth;
     var b = {left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height};
@@ -151,6 +160,15 @@
     var need = b.width > 0 && b.height > 0 && (b.left < -1 || b.right > vw + 1 || clipped(p, b) || covered(p, b));
     thaw();
     if (need) lift(d, p, b);
+  }
+
+  document.addEventListener('toggle', function (e) {
+    var d = e.target;
+    if (!d || d.tagName !== 'DETAILS') return;
+    var it = live.filter(function (x) { return x.d === d; })[0];
+    if (!d.open) { unwait(d); if (it) drop(it); return; }
+    if (it) drop(it, true);                                              // открыли снова, пока доигрывало закрытие
+    measure(d, 20);                                                       // 20 кадров — с запасом на всё раскрытие (.2 с)
   }, true);
 
   function follow(e) {
