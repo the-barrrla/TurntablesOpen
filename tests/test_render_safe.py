@@ -142,4 +142,25 @@ MB.forget()
 for c, who in ((gm, "Мастер"), (pl, "игрок")):
     r = c.get("/")
     ok(r.status_code == 200, f"описание кампании с таким текстом: главная открывается, {who}: {r.status_code}")
+# ---------------------------------------------------------------- НПС: где в правке есть кнопки оформления, там оформление и видно
+nid = q("SELECT id FROM npcs WHERE name = 'Старый мудрец'")[0]["id"]
+MARKS = "### Прошлое\r\nПомнит **пожар**.\r\n\r\n- не берёт денег"
+gm.post(f"/npc/{nid}/edit", data={"csrf_token": gm.t, "name": "Старый мудрец", "campaign_id": cid, "listed": "1", "place": "scene",
+                                  "show_name": "1", "description": MARKS, "gm_notes": MARKS.replace("пожар", "подвал")})
+page = gm.get(f"/npc/{nid}").text
+for word, where in (("пожар", "«Что известно»"), ("подвал", "«Заметки Мастера»")):
+    ok(f"<strong>{word}</strong>" in page and f"**{word}**" not in page, f"{where}: жирное — жирным")
+ok(page.count("<li>не берёт денег</li>") == 2 and "### Прошлое" not in page, "заголовки и списки — тоже")
+ok("подвал" not in pl.get(f"/npc/{nid}").text, "заметок Мастера игрок не видит")
+
+# ---------------------------------------------------------------- библиотека не нашла свою папку *.dist-info: оформление остаётся
+import markdown
+was = markdown.util.get_installed_extensions
+markdown.util.get_installed_extensions = lambda: []
+MB.forget()
+out = render("### Прошлое\n**жирное**[^1]\n\n| а | б |\n|---|---|\n| 1 | 2 |\n\n[^1]: сноска")
+markdown.util.get_installed_extensions = was
+ok("md-plain-note" not in out and all(x in out for x in ("<h3 id=", "<strong>жирное</strong>", "<table>", 'class="footnote"', "Назад к тексту")),
+   f"части библиотеки находятся и без списка установленных: {out[:200]}")
+
 print("ALL OK")

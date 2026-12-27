@@ -120,7 +120,7 @@ ok("Копия: Кружка трезвости" in mine and "data-brief-edit" n
 win = gm.get("/brief", query_string={"key": key}).get_json()
 was = {f["id"]: f["value"] for f in win["fields"]}
 ok(list(was) == ["summary", "full"] and all(was.values()) and win["name"] == "Кружка трезвости" and not win["changed"], "окно: кратко и полное описание предмета")
-ok([f["limit"] for f in win["fields"]] == [120, 4000], "длиннее, чем хранит форма предмета, не вписать")
+ok([f["limit"] for f in win["fields"]] == [150, 5000], "длиннее, чем хранит форма предмета, не вписать")
 put = lambda **f: gm.post("/brief", data=dict({"csrf_token": gm.t, "key": key}, **f)).get_json()      # noqa: E731
 j = put(summary="Пиво в ней как вода", full="Проверочное описание кружки.")
 ok(j["full"] and j["changed"], "правка принята")

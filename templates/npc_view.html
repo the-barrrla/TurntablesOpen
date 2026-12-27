@@ -96,7 +96,7 @@
     </div>
     {% endfor %}
     {{ model_embed('npc', npc.id, npc.name) }}
-    {% if is_admin and npc.gm_notes %}<div class="card gm-notes"><h2 class="card-title">Заметки Мастера</h2><p class="pre">{{ npc.gm_notes }}</p></div>{% endif %}
+    {% if is_admin and npc.gm_notes %}<div class="card gm-notes"><h2 class="card-title">Заметки Мастера</h2><div class="wiki">{{ notes_html }}</div></div>{% endif %}
     {{ note_box('npc', npc.id) }}
   </div>
 </div>

@@ -1831,6 +1831,9 @@ def account():
 # --------------------------------------------------------------------------
 # Рендеринг статей: Markdown + [[вики-ссылки]]
 # --------------------------------------------------------------------------
+# Полными именами: короткие («tables») библиотека ищет по своей папке *.dist-info. После обновления сайта «только изменённые
+# файлы» от прошлой версии библиотеки оставалась пустая такая папка, части не находились, и весь текст показывался сырым.
+MD_EXTENSIONS = tuple("markdown.extensions." + x for x in ("tables", "fenced_code", "sane_lists", "nl2br", "toc", "footnotes"))
 WIKILINK_RE = re.compile(r"\[\[([^\[\]|]+?)(?:\\?\|([^\[\]]+?))?\]\]")     # \| — так Obsidian пишет «|» в таблице
 
 
@@ -2632,10 +2635,9 @@ def _render_md(content):
 
     text = WIKILINK_RE.sub(repl, content)
     budget = md_budget.Budget(text)                    # мусорный текст не вешает страницу: turntables/md_budget.py
-    md = markdown.Markdown(extensions=[
-        "tables", "fenced_code", "sane_lists", "nl2br", "toc", "footnotes", _NoRawHtml(), _ObsidianSyntax()],
-        extension_configs={"toc": {"title": "Содержание", "slugify": budget.wrap(slugify_unicode)},     # id заголовков по-русски: для [[Статья#Раздел]]
-                           "footnotes": {"BACKLINK_TITLE": "Назад к тексту", "BACKLINK_TEXT": "&#8617;&#xFE0E;"}})
+    md = markdown.Markdown(extensions=[*MD_EXTENSIONS, _NoRawHtml(), _ObsidianSyntax()],
+        extension_configs={"markdown.extensions.toc": {"title": "Содержание", "slugify": budget.wrap(slugify_unicode)},     # id заголовков по-русски: для [[Статья#Раздел]]
+                           "markdown.extensions.footnotes": {"BACKLINK_TITLE": "Назад к тексту", "BACKLINK_TEXT": "&#8617;&#xFE0E;"}})
     html = budget.convert(md)
     if html is None:                                   # разбор не уложился в предел: текст как есть, остальное (ссылки вики, тайное) — как обычно
         html = md_budget.plain(text)
@@ -14358,7 +14360,9 @@ def npc_list():
 @login_required
 def npc_view(nid):
     row = get_npc(nid)
-    return render_template("npc_view.html", npc=npc_info(row), c=get_campaign(row["campaign_id"]))
+    npc = npc_info(row)
+    return render_template("npc_view.html", npc=npc, c=get_campaign(row["campaign_id"]),
+                           notes_html=render_content(npc["gm_notes"]) if npc["gm_notes"] else None)
 
 
 @app.route("/npc/<int:nid>/delete", methods=["POST"])
